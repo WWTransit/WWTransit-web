@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 
@@ -19,7 +21,7 @@ class DiscordAuthController extends Controller
             ->redirect();
     }
 
-    public function callback(Request $request): Response
+    public function callback(Request $request): Response|RedirectResponse
     {
         if ($request->has('error')) {
             $request->session()->forget('state');
@@ -29,7 +31,7 @@ class DiscordAuthController extends Controller
         }
 
         try {
-            Socialite::driver('discord')->user();
+            $discordUser = Socialite::driver('discord')->user();
         } catch (InvalidStateException) {
             return response('De aanmelding is verlopen of ongeldig. Start opnieuw via /auth/discord.', 400)
                 ->header('Content-Type', 'text/plain; charset=UTF-8');
@@ -38,7 +40,26 @@ class DiscordAuthController extends Controller
                 ->header('Content-Type', 'text/plain; charset=UTF-8');
         }
 
-        return response('Discord heeft je identiteit bevestigd. Je bent nog niet ingelogd bij WWTransit.')
-            ->header('Content-Type', 'text/plain; charset=UTF-8');
+        $user = User::updateOrCreate(
+            ['discord_id' => $discordUser->getId()],
+            [
+                'name' => $discordUser->getName(),
+                'avatar_url' => $discordUser->getAvatar(),
+            ],
+        );
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('home');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('home');
     }
 }

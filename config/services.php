@@ -14,6 +14,14 @@ return [
     |
     */
 
+    'transitous' => [
+        'base_url' => env('TRANSITOUS_BASE_URL', 'https://api.transitous.org/api/v6'),
+        'geocode_url' => env('TRANSITOUS_GEOCODE_URL', 'https://api.transitous.org/api/v1/geocode'),
+        'user_agent' => env('TRANSITOUS_USER_AGENT', 'WWTransit/0.1 (+https://wwtransit.app)'),
+        'stop_id' => 'nl-OpenOV_NL:S:31008000',
+        'radius' => 200,
+    ],
+
     'discord' => [
         'client_id' => env('DISCORD_CLIENT_ID'),
         'client_secret' => env('DISCORD_CLIENT_SECRET'),

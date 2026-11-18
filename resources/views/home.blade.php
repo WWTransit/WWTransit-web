@@ -12,29 +12,7 @@
     <body>
         <a class="skip-link" href="#inhoud">Naar de inhoud</a>
 
-        <header class="site-header sticky-top">
-            <nav class="navbar navbar-expand-lg" aria-label="Hoofdnavigatie">
-                <div class="container">
-                    <a class="navbar-brand" href="{{ route('home') }}" aria-label="WWTransit, naar de homepage">
-                        <img class="brand-logo" src="{{ asset('wwtransit-logo.png') }}" alt="" width="47" height="39">
-                        <span class="brand-name">WW<span>Transit</span></span>
-                    </a>
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-navigation" aria-controls="main-navigation" aria-expanded="false" aria-label="Menu openen of sluiten">
-                        <x-icon name="menu" />
-                    </button>
-                    <div class="collapse navbar-collapse" id="main-navigation">
-                        <ul class="navbar-nav mx-auto">
-                            <li class="nav-item"><a class="nav-link" href="#ontdek">Ontdek WWTransit</a></li>
-                            <li class="nav-item"><a class="nav-link" href="#mogelijkheden">Mogelijkheden</a></li>
-                            <li class="nav-item"><a class="nav-link" href="#over">Over het project</a></li>
-                        </ul>
-                        <a class="btn btn-discord" href="{{ route('auth.discord.redirect') }}">
-                            <x-icon name="user" /> Verbinden met Discord
-                        </a>
-                    </div>
-                </div>
-            </nav>
-        </header>
+        <x-site-header />
 
         <main id="inhoud">
             <section class="hero" aria-labelledby="hero-title">
@@ -112,11 +90,11 @@
                             </div>
                             <div class="tab-pane fade" id="departures-panel" role="tabpanel" aria-labelledby="departures-tab" tabindex="0">
                                 <div class="row g-3 preview-fields align-items-center">
-                                    <div class="col-md-4"><div class="field-box"><x-icon name="search" /><div><small>Halte of station · voorbeeld</small><strong>Utrecht Centraal</strong></div></div></div>
-                                    <div class="col-md-5"><p class="preview-description">Straks zie je per halte wat er vertrekt, vanaf welk perron en of je verbinding op tijd is.</p></div>
-                                    <div class="col-md-3"><a class="btn btn-brand" href="#vertrekbord">Bekijk voorbeeld <x-icon name="arrow" /></a></div>
+                                    <div class="col-md-4"><div class="field-box"><x-icon name="search" /><div><small>Halte of station</small><strong>Rotterdam Centraal</strong></div></div></div>
+                                    <div class="col-md-5"><p class="preview-description">Bekijk trein, bus, tram en metro voor de komende 60 minuten, met actuele verwachtingen waar beschikbaar.</p></div>
+                                    <div class="col-md-3"><a class="btn btn-brand" href="{{ route('departures.index') }}">Bekijk vertrekken <x-icon name="arrow" /></a></div>
                                 </div>
-                                <p class="preview-help"><x-icon name="info" /> Het voorbeeldbord toont fictieve gegevens, geen actuele vertrektijden.</p>
+                                <p class="preview-help"><x-icon name="info" /> Het vertrekbord van Rotterdam Centraal is beschikbaar. De andere functies zijn nog een vooruitblik.</p>
                             </div>
                             <div class="tab-pane fade" id="vehicles-panel" role="tabpanel" aria-labelledby="vehicles-tab" tabindex="0">
                                 <div class="row g-3 preview-fields align-items-center">
@@ -178,22 +156,20 @@
                     <div class="open-banner">
                         <div class="row align-items-center gy-4">
                             <div class="col-lg-8"><span class="eyebrow"><x-icon name="code" /> Open source. Open blik.</span><h2 id="open-title">Gemaakt uit liefde voor onderweg.</h2><p>WWTransit is een onafhankelijk project in ontwikkeling, met een open-source koers. We bouwen stap voor stap aan begrijpelijke OV-informatie, in Nederland en over de grens.</p></div>
-                            <div class="col-lg-4 d-flex justify-content-lg-end"><a class="btn" href="{{ route('auth.discord.redirect') }}">Verbind met Discord <x-icon name="arrow" /></a></div>
+                            <div class="col-lg-4 d-flex justify-content-lg-end">
+                                @auth
+                                    <a class="btn" href="{{ route('departures.index') }}">Bekijk vertrektijden <x-icon name="arrow" /></a>
+                                @else
+                                    <a class="btn" href="{{ route('auth.discord.redirect') }}">Verbind met Discord <x-icon name="arrow" /></a>
+                                @endauth
+                            </div>
                         </div>
                     </div>
                 </div>
             </section>
         </main>
 
-        <footer class="site-footer">
-            <div class="container">
-                <div class="row align-items-center">
-                    <div class="col-md-6"><a class="navbar-brand footer-brand m-0" href="{{ route('home') }}"><img class="brand-logo" src="{{ asset('wwtransit-logo.png') }}" alt="" width="33" height="28"><span class="brand-name">WW<span>Transit</span></span></a><p class="footer-description">Jouw openbaar vervoer. Samen in beweging.</p></div>
-                    <div class="col-md-6"><nav class="footer-links" aria-label="Footernavigatie"><a href="#mogelijkheden">Mogelijkheden</a><a href="#over">Over WWTransit</a><a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer">Transitous-bronnen ↗</a></nav></div>
-                </div>
-                <div class="footer-bottom"><span>&copy; {{ date('Y') }} WWTransit</span><span>In ontwikkeling · Voorbeelden bevatten geen actuele OV-data</span></div>
-            </div>
-        </footer>
+        <x-site-footer :preview="true" />
 
         <div class="modal fade" id="journey-example" tabindex="-1" aria-labelledby="journey-example-title" aria-describedby="journey-example-description" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">

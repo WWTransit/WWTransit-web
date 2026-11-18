@@ -1,0 +1,31 @@
+<header class="site-header sticky-top">
+    <nav class="navbar navbar-expand-lg" aria-label="Hoofdnavigatie">
+        <div class="container">
+            <a class="navbar-brand" href="{{ route('home') }}" aria-label="WWTransit, naar de homepage">
+                <img class="brand-logo" src="{{ asset('wwtransit-logo.png') }}" alt="" width="47" height="39">
+                <span class="brand-name">WW<span>Transit</span></span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-navigation" aria-controls="main-navigation" aria-expanded="false" aria-label="Menu openen of sluiten">
+                <x-icon name="menu" />
+            </button>
+            <div class="collapse navbar-collapse" id="main-navigation">
+                <ul class="navbar-nav mx-auto">
+                    <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#ontdek">Ontdek WWTransit</a></li>
+                    <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('departures.index')]) href="{{ route('departures.index') }}" @if(request()->routeIs('departures.index')) aria-current="page" @endif>Vertrektijden</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#over">Over het project</a></li>
+                </ul>
+                @auth
+                    <div class="d-flex align-items-center gap-3">
+                        <span>{{ auth()->user()->name }}</span>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="btn btn-discord" type="submit">Uitloggen</button>
+                        </form>
+                    </div>
+                @else
+                    <a class="btn btn-discord" href="{{ route('auth.discord.redirect') }}"><x-icon name="user" /> Verbinden met Discord</a>
+                @endauth
+            </div>
+        </div>
+    </nav>
+</header>

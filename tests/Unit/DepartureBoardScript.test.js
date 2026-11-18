@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const source = await readFile(new URL('../../resources/js/departure-board.js', import.meta.url), 'utf8');
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+function page({ updateFails = false, boardFails = false } = {}) {
+    const calls = [];
+    const frames = [];
+    const listeners = {};
+    const warnings = [];
+    const status = { textContent: '', replaceChildren() {} };
+    const nextBoard = {
+        dataset: { boardUrl: 'http://localhost/vertrektijden?stopId=clicked', stopName: 'Gekozen halte', boardError: 'false' },
+        classList: { add() {}, remove() {} },
+        setAttribute() {}, removeAttribute() {},
+    };
+    let board = {
+        ...nextBoard,
+        dataset: {
+            ...nextBoard.dataset,
+            boardUrl: 'http://localhost/vertrektijden?stopId=initial',
+            selectionUrl: '/haltes/selecteren', identifierUpdateUrl: '/haltes/identifier',
+        },
+        replaceWith(value) { board = value; },
+    };
+    const document = {
+        getElementById(id) { return id === 'departure-board' ? board : status; },
+        querySelector() { return { content: 'csrf-token' }; },
+        dispatchEvent() {},
+        addEventListener(name, callback) { listeners[name] = callback; },
+        createElement() { return { dataset: {} }; },
+        createTextNode(value) { return value; },
+    };
+    const context = {
+        document, URL, AbortController,
+        window: { location: new URL('http://localhost/vertrektijden'), history: { pushState() {}, replaceState() {} }, addEventListener() {} },
+        CustomEvent: class {},
+        DOMParser: class { parseFromString() { return { getElementById() { return nextBoard; } }; } },
+        requestAnimationFrame(callback) { frames.push(callback); },
+        console: { warn(value) { warnings.push(value); } },
+        async fetch(url, options) {
+            calls.push({ url: String(url), options, visibleStop: board.dataset.stopName });
+            if (options.method === 'PATCH' && updateFails) {
+                throw new Error('Connection lost');
+            }
+            return { ok: !boardFails || options.method === 'POST', status: boardFails ? 500 : 200, async text() { return 'board'; } };
+        },
+    };
+    vm.runInNewContext(source, context);
+
+    return {
+        calls, frames, warnings, status,
+        async click(selection = 'selection-token') {
+            const link = { href: 'http://localhost/vertrektijden?stopId=clicked', dataset: selection === null ? {} : { stopSelection: selection } };
+            listeners.click({ target: { closest() { return link; } }, button: 0, preventDefault() {} });
+            await settle();
+        },
+        paint() { frames.shift()(); },
+    };
+}
+
+test('identifier update starts after the board has been replaced and painted', async () => {
+    const browser = page();
+
+    await browser.click();
+
+    assert.equal(browser.calls.length, 2);
+    assert.equal(browser.calls[0].options.method, 'POST');
+    assert.equal(browser.status.textContent, 'Vertrektijden voor Gekozen halte bijgewerkt.');
+    browser.paint();
+    assert.equal(browser.calls.length, 2);
+    browser.paint();
+    await settle();
+    const update = browser.calls[2];
+    assert.equal(update.url, '/haltes/identifier');
+    assert.equal(update.options.method, 'PATCH');
+    assert.deepEqual(JSON.parse(update.options.body), { selection: 'selection-token' });
+    assert.equal(update.options.headers['X-CSRF-TOKEN'], 'csrf-token');
+    assert.equal(update.visibleStop, 'Gekozen halte');
+});
+
+test('failed metadata updates leave the loaded board and status intact', async () => {
+    const browser = page({ updateFails: true });
+    await browser.click();
+
+    browser.paint();
+    browser.paint();
+    await settle();
+
+    assert.equal(browser.warnings.length, 1);
+    assert.equal(browser.status.textContent, 'Vertrektijden voor Gekozen halte bijgewerkt.');
+    assert.equal(browser.calls.length, 3);
+});
+
+test('refreshing a board without a clicked suggestion does not update identifiers', async () => {
+    const browser = page();
+
+    await browser.click(null);
+
+    assert.equal(browser.calls.length, 1);
+    assert.equal(browser.frames.length, 0);
+});
+
+test('a failed board request does not start a metadata update', async () => {
+    const browser = page({ boardFails: true });
+
+    await browser.click();
+
+    assert.equal(browser.calls.length, 2);
+    assert.equal(browser.frames.length, 0);
+});

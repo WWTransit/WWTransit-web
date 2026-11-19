@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AdminStopController;
+use App\Http\Controllers\AdminStopLinkController;
 use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DiscordAuthController;
 use App\Http\Controllers\StopIdentifierUpdateController;
@@ -8,6 +10,15 @@ use App\Http\Controllers\StopSelectionController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
+
+Route::prefix('beheer')->name('admin.')->middleware('can:access-admin')->group(function (): void {
+    Route::view('/', 'admin.index')->name('index');
+    Route::get('/haltes', [AdminStopController::class, 'index'])->name('stops.index');
+    Route::get('/haltes/{stop}/bewerken', [AdminStopController::class, 'edit'])->name('stops.edit');
+    Route::patch('/haltes/{stop}', [AdminStopController::class, 'update'])->name('stops.update');
+    Route::post('/haltes/{stop}/koppelingen/voorbereiden', [AdminStopLinkController::class, 'create'])->name('stops.links.create');
+    Route::post('/haltes/{stop}/koppelingen', [AdminStopLinkController::class, 'store'])->name('stops.links.store');
+});
 
 Route::get('/vertrektijden', [DepartureController::class, 'index'])
     ->name('departures.index');

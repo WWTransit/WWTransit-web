@@ -13,6 +13,9 @@
                     <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#ontdek">Ontdek WWTransit</a></li>
                     <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('departures.index')]) href="{{ route('departures.index') }}" @if(request()->routeIs('departures.index')) aria-current="page" @endif>Vertrektijden</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#over">Over het project</a></li>
+                    @can('access-admin')
+                        <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('admin.*')]) href="{{ route('admin.index') }}" @if(request()->routeIs('admin.*')) aria-current="page" @endif>Beheer</a></li>
+                    @endcan
                 </ul>
                 @auth
                     <div class="d-flex align-items-center gap-3">

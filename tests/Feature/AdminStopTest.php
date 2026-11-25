@@ -120,7 +120,7 @@ class AdminStopTest extends TestCase
     }
 
     #[DataProvider('protectedActions')]
-    public function test_guests_cannot_read_search_or_update_stops(string $action, string $method): void
+    public function test_guests_cannot_read_search_update_or_delete_stops(string $action, string $method): void
     {
         Http::preventStrayRequests();
         $stop = Stop::factory()->create();
@@ -133,7 +133,7 @@ class AdminStopTest extends TestCase
     }
 
     #[DataProvider('protectedActions')]
-    public function test_non_administrators_cannot_read_search_or_update_stops(string $action, string $method): void
+    public function test_non_administrators_cannot_read_search_update_or_delete_stops(string $action, string $method): void
     {
         Http::preventStrayRequests();
         $this->actingAs(User::factory()->create());
@@ -149,7 +149,90 @@ class AdminStopTest extends TestCase
     /** @return array<string, array{string, string}> */
     public static function protectedActions(): array
     {
-        return ['overview' => ['index', 'get'], 'edit and nearby search' => ['edit', 'get'], 'rename' => ['update', 'patch']];
+        return ['overview' => ['index', 'get'], 'edit and nearby search' => ['edit', 'get'], 'rename' => ['update', 'patch'], 'delete' => ['destroy', 'delete']];
+    }
+
+    public function test_delete_forms_are_shown_only_for_stops_without_source_identifiers(): void
+    {
+        $this->actingAs(User::factory()->create(['marker' => 'administrator']));
+        $empty = Stop::factory()->create();
+        $linked = StopIdentifier::factory()->create()->stop;
+
+        $response = $this->get(route('admin.stops.index'));
+
+        $response->assertOk()->assertSee('action="'.route('admin.stops.destroy', $empty).'"', false)
+            ->assertDontSee('action="'.route('admin.stops.destroy', $linked).'"', false);
+    }
+
+    public function test_administrators_can_delete_an_empty_stop_and_see_the_result_in_the_overview(): void
+    {
+        $this->actingAs(User::factory()->create(['marker' => 'administrator']));
+        $empty = Stop::factory()->create(['name' => 'Lege halte']);
+        $other = Stop::factory()->create(['name' => 'Andere halte']);
+
+        $response = $this->followingRedirects()->delete(route('admin.stops.destroy', $empty));
+
+        $response->assertOk()->assertSeeText('De halte is verwijderd.')->assertDontSeeText('Lege halte')->assertSeeText('Andere halte');
+        $this->assertModelMissing($empty);
+        $this->assertModelExists($other);
+        $this->assertDatabaseCount('stops', 1);
+    }
+
+    #[DataProvider('registeredSources')]
+    public function test_stops_with_source_identifiers_cannot_be_deleted(string $source): void
+    {
+        $this->actingAs(User::factory()->create(['marker' => 'administrator']));
+        $identifier = StopIdentifier::factory()->create(['source' => $source]);
+        $stop = $identifier->stop;
+        $before = $identifier->fresh()->getAttributes();
+
+        $response = $this->delete(route('admin.stops.destroy', $stop));
+
+        $response->assertRedirect(route('admin.stops.index'))->assertSessionHasErrors([
+            'stop' => 'Deze halte heeft nog bronverwijzingen en kan niet worden verwijderd.',
+        ]);
+        $this->assertModelExists($stop);
+        $this->assertSame($before, $identifier->fresh()->getAttributes());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function registeredSources(): array
+    {
+        return ['transitous' => ['transitous'], 'another source' => ['other']];
+    }
+
+    public function test_a_link_added_after_opening_the_overview_prevents_deletion_and_shows_a_message(): void
+    {
+        $this->actingAs(User::factory()->create(['marker' => 'administrator']));
+        $stop = Stop::factory()->create();
+        $this->get(route('admin.stops.index'))->assertOk()->assertSee('action="'.route('admin.stops.destroy', $stop).'"', false);
+        $identifier = StopIdentifier::factory()->for($stop)->create();
+
+        $response = $this->followingRedirects()->delete(route('admin.stops.destroy', $stop));
+
+        $response->assertOk()->assertSeeText('Deze halte heeft nog bronverwijzingen en kan niet worden verwijderd.');
+        $this->assertModelExists($stop);
+        $this->assertModelExists($identifier);
+    }
+
+    public function test_a_get_request_cannot_delete_a_stop(): void
+    {
+        $this->actingAs(User::factory()->create(['marker' => 'administrator']));
+        $stop = Stop::factory()->create();
+
+        $response = $this->get(route('admin.stops.destroy', $stop));
+
+        $response->assertMethodNotAllowed();
+        $this->assertModelExists($stop);
+    }
+
+    public function test_deleting_a_missing_stop_returns_not_found(): void
+    {
+        $this->actingAs(User::factory()->create(['marker' => 'administrator']));
+
+        $response = $this->delete(route('admin.stops.destroy', ['stop' => 999999]));
+
+        $response->assertNotFound();
     }
 
     public function test_nearby_search_filters_exact_distance_deduplicates_and_sorts_without_saving(): void

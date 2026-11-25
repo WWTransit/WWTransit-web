@@ -16,6 +16,10 @@
             <a class="text-link" href="{{ route('admin.index') }}">← Terug naar beheer</a>
             <h1 class="section-heading mt-4 mb-3">Haltes beheren</h1>
             <p>Open een halte om de naam te wijzigen, bronverwijzingen te bekijken en in de omgeving te zoeken.</p>
+            @if (session('status'))
+                <p class="alert alert-success" role="status">{{ session('status') }}</p>
+            @endif
+            @error('stop')<p class="alert alert-warning" role="alert">{{ $message }}</p>@enderror
 
             <form method="GET" action="{{ route('admin.stops.index') }}" class="mb-4" role="search">
                 <label for="stop-query" class="form-label">Zoek op haltenaam, bronnaam of externe code</label>
@@ -36,7 +40,16 @@
                                 <td>{{ $stop->name }}</td>
                                 <td>{{ $stop->country_code ?? 'Onbekend' }}</td>
                                 <td>{{ $stop->identifiers_count }}</td>
-                                <td><a href="{{ route('admin.stops.edit', $stop) }}">Bekijken <span class="visually-hidden">{{ $stop->name }}</span></a></td>
+                                <td>
+                                    <a href="{{ route('admin.stops.edit', $stop) }}">Bekijken <span class="visually-hidden">{{ $stop->name }}</span></a>
+                                    @if ($stop->identifiers_count === 0)
+                                        <form method="POST" action="{{ route('admin.stops.destroy', $stop) }}" class="mt-2" onsubmit="return confirm('Deze halte zonder bronverwijzingen definitief verwijderen?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="btn btn-outline-danger btn-sm" type="submit">Verwijderen<span class="visually-hidden">: {{ $stop->name }}</span></button>
+                                        </form>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="4">Geen haltes gevonden.</td></tr>

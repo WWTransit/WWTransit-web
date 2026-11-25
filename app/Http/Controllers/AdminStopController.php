@@ -13,6 +13,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use UnexpectedValueException;
@@ -100,5 +101,26 @@ class AdminStopController extends Controller
         $stop->update(['name' => $validated['name']]);
 
         return redirect()->route('admin.stops.edit', $stop)->with('status', 'De haltenaam is opgeslagen.');
+    }
+
+    public function destroy(Stop $stop): RedirectResponse
+    {
+        $deleted = DB::transaction(function () use ($stop): bool {
+            $lockedStop = Stop::query()->lockForUpdate()->findOrFail($stop->id);
+
+            if ($lockedStop->identifiers()->exists()) {
+                return false;
+            }
+
+            return $lockedStop->delete();
+        });
+
+        if (! $deleted) {
+            return redirect()->route('admin.stops.index')->withErrors([
+                'stop' => 'Deze halte heeft nog bronverwijzingen en kan niet worden verwijderd.',
+            ]);
+        }
+
+        return redirect()->route('admin.stops.index')->with('status', 'De halte is verwijderd.');
     }
 }

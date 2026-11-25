@@ -16,6 +16,7 @@ Route::prefix('beheer')->name('admin.')->middleware('can:access-admin')->group(f
     Route::get('/haltes', [AdminStopController::class, 'index'])->name('stops.index');
     Route::get('/haltes/{stop}/bewerken', [AdminStopController::class, 'edit'])->name('stops.edit');
     Route::patch('/haltes/{stop}', [AdminStopController::class, 'update'])->name('stops.update');
+    Route::delete('/haltes/{stop}', [AdminStopController::class, 'destroy'])->name('stops.destroy');
     Route::post('/haltes/{stop}/koppelingen/voorbereiden', [AdminStopLinkController::class, 'create'])->name('stops.links.create');
     Route::post('/haltes/{stop}/koppelingen', [AdminStopLinkController::class, 'store'])->name('stops.links.store');
 });

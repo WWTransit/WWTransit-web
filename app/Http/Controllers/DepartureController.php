@@ -21,10 +21,11 @@ class DepartureController extends Controller
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
         ]);
+        $timezone = $validated['tz'] ?? 'Europe/Amsterdam';
         $stopId = $validated['stopId'] ?? config('services.transitous.stop_id');
         $stopName = $stopId === config('services.transitous.stop_id') ? 'Rotterdam Centraal' : 'Geselecteerde halte';
         $boardUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null]);
-        $from = CarbonImmutable::now('Europe/Amsterdam')->startOfSecond();
+        $from = CarbonImmutable::now($timezone)->startOfSecond();
         $until = $from->addHour();
         $departures = collect();
         $error = null;
@@ -56,7 +57,7 @@ class DepartureController extends Controller
             }
 
             $departures = collect($deduplicator->deduplicate($payload['stopTimes']))
-                ->map(fn (mixed $event): array => $this->normalizeDeparture($event))
+                ->map(fn (mixed $event): array => $this->normalizeDeparture($event, $timezone))
                 ->filter(fn (array $departure): bool => $departure['departure']->betweenIncluded($from, $until))
                 ->sortBy(fn (array $departure): int => $departure['departure']->getTimestamp())
                 ->values();
@@ -69,6 +70,7 @@ class DepartureController extends Controller
             'departures' => $departures,
             'from' => $from,
             'until' => $until,
+            'timezone' => $timezone,
             'error' => $error,
             'stopName' => $stopName,
             'boardUrl' => $boardUrl,
@@ -89,7 +91,7 @@ class DepartureController extends Controller
      *     realtime: bool, cancelled: bool, status: string, status_class: string
      * }
      */
-    private function normalizeDeparture(mixed $event): array
+    private function normalizeDeparture(mixed $event, string $timezone): array
     {
         if (! is_array($event)
             || ! is_array($event['place'] ?? null)
@@ -99,13 +101,13 @@ class DepartureController extends Controller
         }
 
         $place = $event['place'];
-        $scheduledDeparture = CarbonImmutable::parse($place['scheduledDeparture'])->setTimezone('Europe/Amsterdam');
+        $scheduledDeparture = CarbonImmutable::parse($place['scheduledDeparture'])->setTimezone($timezone);
         $realtime = ($event['realTime'] ?? false) === true && is_string($place['departure'] ?? null);
         $cancelled = ($event['cancelled'] ?? false) === true
             || ($event['tripCancelled'] ?? false) === true
             || ($place['cancelled'] ?? false) === true;
         $departure = $realtime && ! $cancelled
-            ? CarbonImmutable::parse($place['departure'])->setTimezone('Europe/Amsterdam')
+            ? CarbonImmutable::parse($place['departure'])->setTimezone($timezone)
             : $scheduledDeparture;
         $delay = $departure->getTimestamp() - $scheduledDeparture->getTimestamp();
 

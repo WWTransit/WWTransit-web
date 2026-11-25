@@ -42,7 +42,7 @@
                 </div>
 
                 <div class="departure-context">
-                    <span><x-icon name="clock" /> {{ $from->format('H:i') }} – {{ $until->format('H:i') }} <small>(Nederlandse tijd)</small></span>
+                    <span><x-icon name="clock" /> {{ $from->format('H:i') }} – {{ $until->format('H:i') }} <small>({{ $timezone }})</small></span>
                     <span><x-icon name="pin" /> Station en haltes binnen {{ $radius }} meter</span>
                 </div>
 

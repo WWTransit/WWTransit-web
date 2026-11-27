@@ -187,15 +187,14 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .departure-empty h2 { font-size: 23px; font-weight: 700; }
 .departure-empty p { font-size: 14px; color: var(--ww-muted); line-height: 1.8; }
 .departure-error { border-color: #dfbc8d; }
-.trip-table { min-width: 580px; }
-.trip-table td:first-child { width: 280px; }
+.trip-table { min-width: 520px; }
+.trip-table td:first-child { width: 220px; }
 .trip-time-heading { display: block; margin-top: 4px; font-size: 9px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .trip-stop-times { display: grid; gap: 7px; font-variant-numeric: tabular-nums; }
-.trip-time-row { display: grid; grid-template-columns: 58px 78px 78px; align-items: baseline; gap: 10px; white-space: nowrap; }
+.trip-time-row { display: grid; grid-template-columns: 58px 48px 48px; align-items: baseline; gap: 10px; white-space: nowrap; }
 .trip-time-label { font-size: 10px; color: var(--ww-muted); }
 .trip-time-planned { font-size: 15px; color: var(--ww-muted); }
 .trip-time-expected { font-size: 15px; font-weight: 750; }
-.trip-time-date { font-size: 9px; font-weight: 400; }
 .trip-time-live { color: #42752d; }
 .trip-time-delayed, .trip-time-cancelled { color: #a72e2e; }
 .trip-time-early { color: var(--ww-blue); }

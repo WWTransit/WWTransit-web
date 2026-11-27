@@ -71,7 +71,7 @@ class TripController extends Controller
     }
 
     /**
-     * @return array{line: string, destination: string, cancelled: bool, stops: list<array{name: string, cancelled: bool, track: ?string, scheduled_track: ?string, arrival: ?array, departure: ?array}>}
+     * @return array{line: string, destination: string, date: ?CarbonImmutable, cancelled: bool, stops: list<array{name: string, cancelled: bool, track: ?string, scheduled_track: ?string, arrival: ?array, departure: ?array}>}
      */
     private function normalizeLeg(mixed $leg, string $timezone): array
     {
@@ -99,9 +99,23 @@ class TripController extends Controller
             ];
         }, $places);
 
+        $line = ($leg['displayName'] ?? '') ?: (($leg['routeShortName'] ?? '') ?: 'OV');
+        $tripNumber = is_string($leg['tripShortName'] ?? null) ? trim($leg['tripShortName']) : '';
+
+        if ($tripNumber !== '' && ! preg_match('/(?<!\d)'.preg_quote($tripNumber, '/').'(?!\d)/u', $line)) {
+            $line .= ' '.$tripNumber;
+        }
+
+        $date = $stops[0]['departure']['scheduled'] ?? null;
+
+        if ($date === null && is_string($leg['scheduledStartTime'] ?? null) && trim($leg['scheduledStartTime']) !== '') {
+            $date = CarbonImmutable::parse($leg['scheduledStartTime'])->setTimezone($timezone);
+        }
+
         return [
-            'line' => ($leg['displayName'] ?? '') ?: (($leg['routeShortName'] ?? '') ?: 'OV'),
+            'line' => $line,
             'destination' => $leg['headsign'] ?? $leg['to']['name'],
+            'date' => $date,
             'cancelled' => $cancelled,
             'stops' => $stops,
         ];

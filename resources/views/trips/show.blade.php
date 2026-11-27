@@ -34,7 +34,7 @@
                 @else
                     @foreach ($legs as $leg)
                         <section class="mb-4" aria-label="{{ $leg['line'] }} naar {{ $leg['destination'] }}">
-                            <h2 class="h4 mb-3">{{ $leg['line'] }} naar {{ $leg['destination'] }}</h2>
+                            <h2 class="h4 mb-3">{{ $leg['line'] }} naar {{ $leg['destination'] }}@if ($leg['date']) <span class="text-muted">({{ $leg['date']->format('d-m-Y') }})</span>@endif</h2>
                             @if ($leg['cancelled'])
                                 <p class="alert alert-danger" role="alert">Deze rit is uitgevallen.</p>
                             @endif

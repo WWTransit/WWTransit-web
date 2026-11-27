@@ -44,8 +44,8 @@ class TripDetailsTest extends TestCase
         ]));
 
         $response->assertOk()->assertSeeTextInOrder(['Beginhalte', 'Tussenhalte', 'Eindhalte'])
-            ->assertSeeText('27-11 13:12')->assertSeeText('27-11 13:13')
-            ->assertSeeText('Gepland 27-11 13:10')->assertSeeText('+2 min')->assertSeeText('Was 3')
+            ->assertSeeText('13:12')->assertSeeText('13:13')
+            ->assertSeeText('Gepland 13:10')->assertSeeText('+2 min')->assertSeeText('Was 3')
             ->assertSee('href="'.e(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'bus'])).'"', false)
             ->assertHeader('Cache-Control', 'no-store, private');
         Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://api.transitous.org/api/v6/trip?')
@@ -187,7 +187,7 @@ class TripDetailsTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_midnight_times_include_the_date_and_api_text_is_escaped(): void
+    public function test_midnight_trip_keeps_the_departure_date_in_the_heading_and_api_text_is_escaped(): void
     {
         Http::preventStrayRequests();
         $leg = $this->leg();
@@ -198,7 +198,10 @@ class TripDetailsTest extends TestCase
 
         $response = $this->get(route('trips.show', ['tripId' => 'test-trip']));
 
-        $response->assertOk()->assertSeeText('27-11 23:55')->assertSeeText('28-11 00:20')
+        $response->assertOk()->assertSeeText('23:55')->assertSeeText('00:20')
+            ->assertSeeText('42 naar Eindhalte (27-11-2026)')
+            ->assertSee('datetime="2026-11-28T00:20:00+01:00"', false)
+            ->assertDontSeeText('27-11 23:55')->assertDontSeeText('28-11 00:20')
             ->assertSee($leg['from']['name'])->assertDontSee($leg['from']['name'], false)
             ->assertSeeText('Onbekend');
         Http::assertSentCount(1);
@@ -213,6 +216,65 @@ class TripDetailsTest extends TestCase
 
         $response->assertNotFound()->assertSeeText('Deze rit is niet meer beschikbaar.')
             ->assertSeeText('Terug naar de vertrekstaat');
+        Http::assertSentCount(1);
+    }
+
+    #[DataProvider('tripNames')]
+    public function test_heading_adds_the_trip_number_without_duplicates(string $displayName, ?string $tripNumber, string $expectedHeading): void
+    {
+        Http::preventStrayRequests();
+        $leg = array_replace($this->leg(), ['displayName' => $displayName, 'tripShortName' => $tripNumber]);
+        Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$leg]])]);
+
+        $response = $this->get(route('trips.show', ['tripId' => 'test-trip']));
+
+        $response->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $this->assertSame($expectedHeading, $document->getElementsByTagName('h2')->item(0)->textContent);
+        Http::assertSentCount(1);
+    }
+
+    public static function tripNames(): array
+    {
+        return [
+            'intercity with number' => ['Intercity', '2245', 'Intercity 2245 naar Eindhalte (27-11-2026)'],
+            'sprinter with number' => ['Sprinter', ' 4032 ', 'Sprinter 4032 naar Eindhalte (27-11-2026)'],
+            'number already included' => ['Intercity 2245', '2245', 'Intercity 2245 naar Eindhalte (27-11-2026)'],
+            'number attached to train type' => ['ICE126', '126', 'ICE126 naar Eindhalte (27-11-2026)'],
+            'different longer number' => ['Intercity 12245', '2245', 'Intercity 12245 2245 naar Eindhalte (27-11-2026)'],
+            'no trip number' => ['Sprinter', null, 'Sprinter naar Eindhalte (27-11-2026)'],
+            'empty trip number' => ['Intercity', '', 'Intercity naar Eindhalte (27-11-2026)'],
+        ];
+    }
+
+    public function test_trip_date_uses_the_local_scheduled_departure_even_when_realtime_moves_to_the_next_day(): void
+    {
+        Http::preventStrayRequests();
+        $leg = $this->leg();
+        $leg['from'] = [
+            'name' => 'Beginhalte', 'scheduledDeparture' => '2026-11-27T23:55:00Z',
+            'departure' => '2026-11-28T23:56:00Z', 'departureTimestampReason' => 'PREDICTED',
+        ];
+        Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$leg]])]);
+
+        $response = $this->get(route('trips.show', ['tripId' => 'test-trip']));
+
+        $response->assertOk()->assertSeeText('42 naar Eindhalte (28-11-2026)')->assertDontSeeText('(29-11-2026)');
+        Http::assertSentCount(1);
+    }
+
+    public function test_trip_date_can_use_the_scheduled_leg_start_when_the_first_stop_has_no_departure_time(): void
+    {
+        Http::preventStrayRequests();
+        $leg = $this->leg();
+        unset($leg['from']['scheduledDeparture']);
+        $leg['scheduledStartTime'] = '2026-11-27T23:55:00Z';
+        Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$leg]])]);
+
+        $response = $this->get(route('trips.show', ['tripId' => 'test-trip']));
+
+        $response->assertOk()->assertSeeText('42 naar Eindhalte (28-11-2026)');
         Http::assertSentCount(1);
     }
 

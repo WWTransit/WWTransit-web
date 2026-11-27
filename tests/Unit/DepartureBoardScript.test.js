@@ -35,7 +35,8 @@ function page({ updateFails = false, boardFails = false } = {}) {
         createTextNode(value) { return value; },
     };
     const context = {
-        document, URL, AbortController,
+        document, URL, URLSearchParams, AbortController,
+        FormData: class { constructor(form) { return form.fields; } },
         window: { location: new URL('http://localhost/vertrektijden'), history: { pushState() {}, replaceState() {} }, addEventListener() {} },
         CustomEvent: class {},
         DOMParser: class { parseFromString() { return { getElementById() { return nextBoard; } }; } },
@@ -59,6 +60,19 @@ function page({ updateFails = false, boardFails = false } = {}) {
             await settle();
         },
         paint() { frames.shift()(); },
+        async filter(mode) {
+            let prevented = false;
+            const form = {
+                action: 'http://localhost/vertrektijden',
+                fields: [['stopId', 'initial'], ['tz', 'Europe/London'], ['mode', mode]],
+            };
+            listeners.submit({
+                target: { closest() { return form; } },
+                preventDefault() { prevented = true; },
+            });
+            await settle();
+            return prevented;
+        },
     };
 }
 
@@ -111,4 +125,25 @@ test('a failed board request does not start a metadata update', async () => {
 
     assert.equal(browser.calls.length, 2);
     assert.equal(browser.frames.length, 0);
+});
+
+test('filter submission loads the board with the selected mode, stop and timezone', async () => {
+    const browser = page();
+
+    assert.equal(await browser.filter('train'), true);
+
+    assert.equal(browser.calls.length, 1);
+    const url = new URL(browser.calls[0].url);
+    assert.equal(url.searchParams.get('mode'), 'train');
+    assert.equal(url.searchParams.get('stopId'), 'initial');
+    assert.equal(url.searchParams.get('tz'), 'Europe/London');
+    assert.equal(browser.calls[0].options.headers['X-Departure-Board'], '1');
+});
+
+test('selecting all modes submits an empty mode to clear the filter', async () => {
+    const browser = page();
+
+    await browser.filter('');
+
+    assert.equal(new URL(browser.calls[0].url).searchParams.get('mode'), '');
 });

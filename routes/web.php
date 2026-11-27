@@ -7,6 +7,7 @@ use App\Http\Controllers\DiscordAuthController;
 use App\Http\Controllers\StopIdentifierUpdateController;
 use App\Http\Controllers\StopSearchController;
 use App\Http\Controllers\StopSelectionController;
+use App\Http\Controllers\TripController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
@@ -23,6 +24,8 @@ Route::prefix('beheer')->name('admin.')->middleware('can:access-admin')->group(f
 
 Route::get('/vertrektijden', [DepartureController::class, 'index'])
     ->name('departures.index');
+
+Route::get('/rit', [TripController::class, 'show'])->name('trips.show');
 
 Route::get('/haltes/zoeken', StopSearchController::class)
     ->name('stops.search');

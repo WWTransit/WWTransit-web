@@ -156,6 +156,19 @@ if (initialBoard) {
         loadBoard(url, true, link.dataset.stopSelection ?? null);
     });
 
+    document.addEventListener('submit', (event) => {
+        const form = event.target.closest('form[data-departure-filters]');
+
+        if (!form || event.defaultPrevented) {
+            return;
+        }
+
+        const url = new URL(form.action, window.location.origin);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        event.preventDefault();
+        loadBoard(url);
+    });
+
     window.addEventListener('popstate', () => {
         const url = new URL(window.location.href);
 

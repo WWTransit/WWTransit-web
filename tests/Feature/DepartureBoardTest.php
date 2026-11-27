@@ -10,6 +10,94 @@ use Tests\TestCase;
 
 class DepartureBoardTest extends TestCase
 {
+    #[DataProvider('transportModes')]
+    public function test_board_shows_only_departures_for_the_selected_transport_mode(string $mode, array $expectedTrips): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-11T12:00:00Z'));
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => [
+            $this->departure('regional', '12:05', ['mode' => 'REGIONAL_RAIL']),
+            $this->departure('highspeed', '12:10', ['mode' => 'HIGHSPEED_RAIL']),
+            $this->departure('bus', '12:15'),
+            $this->departure('coach', '12:20', ['mode' => 'COACH']),
+            $this->departure('tram', '12:25', ['mode' => 'TRAM']),
+            $this->departure('metro', '12:30', ['mode' => 'SUBWAY']),
+            $this->departure('other', '12:35', ['mode' => 'FERRY']),
+        ]])]);
+        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/Amsterdam', 'mode' => $mode]);
+
+        $response = $this->get($url);
+
+        $boardUrl = route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/Amsterdam', 'mode' => $mode === '' ? null : $mode]);
+        $response->assertOk()->assertSee('data-board-url="'.e($boardUrl).'"', false)
+            ->assertSee('value="'.$mode.'" selected', false)
+            ->assertSee('name="stopId" value="test-stop"', false)
+            ->assertSee('name="tz" value="Europe/Amsterdam"', false);
+        $this->assertSame($expectedTrips, $response->viewData('departures')->pluck('trip_id')->all());
+        Http::assertSentCount(1);
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function transportModes(): array
+    {
+        return [
+            'trains' => ['train', ['regional', 'highspeed']],
+            'buses' => ['bus', ['bus', 'coach']],
+            'trams' => ['tram', ['tram']],
+            'metros' => ['metro', ['metro']],
+            'all modes' => ['', ['regional', 'highspeed', 'bus', 'coach', 'tram', 'metro', 'other']],
+        ];
+    }
+
+    public function test_fragment_preserves_the_filter_in_the_refresh_url(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
+        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/London', 'mode' => 'bus']);
+
+        $response = $this->get($url, ['X-Departure-Board' => '1']);
+
+        $response->assertOk()->assertSee('data-board-url="'.e($url).'"', false)
+            ->assertSee('href="'.e($url).'"', false)
+            ->assertSee('value="bus" selected', false);
+        Http::assertSentCount(1);
+    }
+
+    public function test_board_explains_when_the_selected_transport_mode_has_no_departures(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-11T12:00:00Z'));
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => [
+            $this->departure('bus', '12:10'),
+        ]])]);
+
+        $response = $this->get(route('departures.index', ['mode' => 'train']));
+
+        $response->assertOk()->assertSeeText('Geen vertrekken voor het gekozen vervoersmiddel (Trein)')
+            ->assertDontSeeText('Zuidplein');
+        Http::assertSentCount(1);
+    }
+
+    #[DataProvider('invalidTransportModes')]
+    public function test_invalid_transport_mode_is_rejected_before_an_api_request(mixed $mode): void
+    {
+        Http::preventStrayRequests();
+
+        $response = $this->getJson(route('departures.index', ['mode' => $mode]));
+
+        $response->assertUnprocessable()->assertJsonValidationErrors('mode');
+        Http::assertNothingSent();
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function invalidTransportModes(): array
+    {
+        return [
+            'unknown mode' => ['plane'],
+            'array instead of text' => [['train']],
+        ];
+    }
+
     public function test_board_shows_all_transport_modes_with_live_scheduled_and_cancelled_departures(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-11T12:00:00Z'));

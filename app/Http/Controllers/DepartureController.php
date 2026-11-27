@@ -11,20 +11,24 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use UnexpectedValueException;
 
 class DepartureController extends Controller
 {
     public function index(Request $request, DepartureDeduplicator $deduplicator): Response
     {
+        $transportModes = ['train' => 'Trein', 'bus' => 'Bus', 'tram' => 'Tram', 'metro' => 'Metro'];
         $validated = $request->validate([
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
+            'mode' => ['nullable', 'string', Rule::in(array_keys($transportModes))],
         ]);
+        $selectedMode = $validated['mode'] ?? null;
         $timezone = $validated['tz'] ?? 'Europe/Amsterdam';
         $stopId = $validated['stopId'] ?? config('services.transitous.stop_id');
         $stopName = $stopId === config('services.transitous.stop_id') ? 'Rotterdam Centraal' : 'Geselecteerde halte';
-        $boardUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null]);
+        $boardUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null, 'mode' => $selectedMode]);
         $from = CarbonImmutable::now($timezone)->startOfSecond();
         $until = $from->addHour();
         $departures = collect();
@@ -33,8 +37,8 @@ class DepartureController extends Controller
         try {
             $payload = Http::acceptJson()
                 ->withUserAgent(config('services.transitous.user_agent'))
-                ->connectTimeout(3)
-                ->timeout(10)
+                ->connectTimeout(15)
+                ->timeout(25)
                 ->get(rtrim(config('services.transitous.base_url'), '/').'/stoptimes', [
                     'stopId' => $stopId,
                     'radius' => config('services.transitous.radius'),
@@ -59,6 +63,7 @@ class DepartureController extends Controller
             $departures = collect($deduplicator->deduplicate($payload['stopTimes']))
                 ->map(fn (mixed $event): array => $this->normalizeDeparture($event, $timezone))
                 ->filter(fn (array $departure): bool => $departure['departure']->betweenIncluded($from, $until))
+                ->filter(fn (array $departure): bool => $selectedMode === null || $departure['mode_icon'] === $selectedMode)
                 ->sortBy(fn (array $departure): int => $departure['departure']->getTimestamp())
                 ->values();
         } catch (ConnectionException|RequestException|UnexpectedValueException|InvalidFormatException $exception) {
@@ -75,6 +80,9 @@ class DepartureController extends Controller
             'stopName' => $stopName,
             'boardUrl' => $boardUrl,
             'radius' => config('services.transitous.radius'),
+            'stopId' => $stopId,
+            'transportModes' => $transportModes,
+            'selectedMode' => $selectedMode,
         ]);
 
         return response(

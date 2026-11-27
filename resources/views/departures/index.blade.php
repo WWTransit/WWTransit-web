@@ -34,12 +34,29 @@
                     <div class="col-md-8">
                         <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Jouw volgende verbinding</span>
                         <h1 class="section-heading mt-3 mb-2">{{ $stopName }}</h1>
-                        <p class="section-intro mb-0">Trein, bus, tram en metro. Alle vertrekken in de komende 60 minuten.</p>
+                        <p class="section-intro mb-0">Vertrekken in de komende 60 minuten. Kies welk vervoersmiddel je wilt zien.</p>
                     </div>
                     <div class="col-md-4 text-md-end">
                         <a class="btn btn-brand" href="{{ $boardUrl }}" data-departure-link><x-icon name="clock" /> Vertrektijden verversen</a>
                     </div>
                 </div>
+
+                <form action="{{ route('departures.index') }}" method="GET" class="row align-items-end gy-3 mb-4" data-departure-filters>
+                    <input type="hidden" name="stopId" value="{{ $stopId }}">
+                    <input type="hidden" name="tz" value="{{ $timezone }}">
+                    <div class="col-sm-6 col-md-4">
+                        <label for="departure-mode" class="form-label">Vervoersmiddel</label>
+                        <select id="departure-mode" name="mode" class="form-select">
+                            <option value="" @selected($selectedMode === null)>Alles</option>
+                            @foreach ($transportModes as $mode => $label)
+                                <option value="{{ $mode }}" @selected($selectedMode === $mode)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-sm-auto">
+                        <button type="submit" class="btn btn-outline-brand">Filter toepassen</button>
+                    </div>
+                </form>
 
                 <div class="departure-context">
                     <span><x-icon name="clock" /> {{ $from->format('H:i') }} – {{ $until->format('H:i') }} <small>({{ $timezone }})</small></span>
@@ -57,7 +74,11 @@
                     <div class="departure-empty">
                         <x-icon name="clock" />
                         <h2>Geen vertrekken in dit uur</h2>
-                        <p>Transitous geeft voor de komende 60 minuten geen vertrekken door bij {{ $stopName }}.</p>
+                        @if ($selectedMode !== null)
+                            <p>Geen vertrekken voor het gekozen vervoersmiddel ({{ $transportModes[$selectedMode] }}) bij {{ $stopName }}. Kies Alles om alle vervoersmiddelen te bekijken.</p>
+                        @else
+                            <p>Transitous geeft voor de komende 60 minuten geen vertrekken door bij {{ $stopName }}.</p>
+                        @endif
                     </div>
                 @else
                     <div class="departure-table-wrap">
@@ -74,7 +95,7 @@
                                             @endif
                                         </td>
                                         <td><span @class(['departure-line', 'mode-'.$departure['mode_icon']])><x-icon :name="$departure['mode_icon']" /> {{ $departure['line'] }}</span><small class="departure-mode">{{ $departure['mode_label'] }}</small></td>
-                                        <td class="departure-destination-cell"><strong>{{ $departure['destination'] }}</strong><small>{{ $departure['stop_name'] }}</small></td>
+                                        <td class="departure-destination-cell"><a href="{{ route('trips.show', ['tripId' => $departure['trip_id'], 'stopId' => $stopId, 'tz' => $timezone, 'mode' => $selectedMode]) }}"><strong>{{ $departure['destination'] }}</strong></a><small>{{ $departure['stop_name'] }}</small></td>
                                         <td class="departure-platform">
                                             {{ $departure['track'] ?? 'Onbekend' }}
                                             @if ($departure['scheduled_track'] && $departure['track'] !== $departure['scheduled_track'])

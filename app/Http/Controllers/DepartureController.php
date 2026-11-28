@@ -24,10 +24,10 @@ class DepartureController extends Controller
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
             'mode' => ['nullable', 'string', Rule::in(array_keys($transportModes))],
-            'dateTime' => ['nullable', 'string', 'date_format:d-m-Y H:i'],
+            'dateTime' => ['nullable', 'string', 'date_format:Y-m-d\TH:i,d-m-Y H:i'],
         ], [
-            'dateTime.string' => 'Vul een datum en tijd in als dd-mm-jjjj uu:mm, bijvoorbeeld 28-11-2026 14:00.',
-            'dateTime.date_format' => 'Vul een geldige datum en tijd in als dd-mm-jjjj uu:mm, bijvoorbeeld 28-11-2026 14:00.',
+            'dateTime.string' => 'Kies een datum en tijd met de datum- en tijdkiezer.',
+            'dateTime.date_format' => 'Kies een geldige datum en tijd met de datum- en tijdkiezer.',
         ]);
         $selectedMode = $validated['mode'] ?? null;
         $selectedDateTime = $validated['dateTime'] ?? null;
@@ -37,11 +37,12 @@ class DepartureController extends Controller
         $boardUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null, 'mode' => $selectedMode, 'dateTime' => $selectedDateTime]);
         $nowUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null, 'mode' => $selectedMode]);
         $updatedAt = CarbonImmutable::now($timezone)->startOfSecond();
+        $dateTimeFormat = str_contains($selectedDateTime ?? '', 'T') ? 'Y-m-d\TH:i' : 'd-m-Y H:i';
         $from = $selectedDateTime === null
             ? $updatedAt
-            : CarbonImmutable::createFromFormat('!d-m-Y H:i', $selectedDateTime, $timezone);
+            : CarbonImmutable::createFromFormat('!'.$dateTimeFormat, $selectedDateTime, $timezone);
 
-        if ($selectedDateTime !== null && $from->format('d-m-Y H:i') !== $selectedDateTime) {
+        if ($selectedDateTime !== null && $from->format($dateTimeFormat) !== $selectedDateTime) {
             throw ValidationException::withMessages([
                 'dateTime' => 'Dit tijdstip bestaat niet in de gekozen tijdzone. Kies een ander tijdstip.',
             ]);
@@ -101,6 +102,7 @@ class DepartureController extends Controller
             'transportModes' => $transportModes,
             'selectedMode' => $selectedMode,
             'selectedDateTime' => $selectedDateTime,
+            'dateTimeInputValue' => $selectedDateTime === null ? null : $from->format('Y-m-d\TH:i'),
             'nowUrl' => $nowUrl,
             'updatedAt' => $updatedAt,
         ]);

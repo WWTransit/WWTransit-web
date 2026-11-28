@@ -46,7 +46,7 @@
                     <input type="hidden" name="tz" value="{{ $timezone }}">
                     <div class="col-sm-6 col-md-4">
                         <label for="departure-date-time" class="form-label">Datum en tijd</label>
-                        <input id="departure-date-time" name="dateTime" type="text" @class(['form-control', 'is-invalid' => $errors->has('dateTime')]) value="{{ old('dateTime', $selectedDateTime) }}" placeholder="dd-mm-jjjj uu:mm" maxlength="16" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4} [0-9]{2}:[0-9]{2}" aria-describedby="departure-date-time-help departure-date-time-error" @if ($errors->has('dateTime')) aria-invalid="true" @endif>
+                        <input id="departure-date-time" name="dateTime" type="datetime-local" step="60" @class(['form-control', 'is-invalid' => $errors->has('dateTime')]) value="{{ old('dateTime', $dateTimeInputValue) }}" aria-describedby="departure-date-time-help departure-date-time-error" @if ($errors->has('dateTime')) aria-invalid="true" @endif>
                         <div id="departure-date-time-error" class="invalid-feedback" role="alert">@error('dateTime'){{ $message }}@enderror</div>
                     </div>
                     <div class="col-sm-6 col-md-4">
@@ -63,7 +63,7 @@
                         <a class="btn btn-outline-brand" href="{{ $nowUrl }}" data-departure-link>Nu</a>
                     </div>
                     <div class="col-12">
-                        <p id="departure-date-time-help" class="form-text mb-0">Bijvoorbeeld 28-11-2026 14:00. Laat leeg voor vertrekken vanaf nu. Tijdzone: {{ $timezone }}.</p>
+                        <p id="departure-date-time-help" class="form-text mb-0">Kies een datum in de kalender en stel de tijd in. Laat leeg voor vertrekken vanaf nu. Tijdzone: {{ $timezone }}.</p>
                     </div>
                 </form>
 

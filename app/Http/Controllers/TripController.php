@@ -22,7 +22,7 @@ class TripController extends Controller
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
             'mode' => ['nullable', 'string', Rule::in(['train', 'bus', 'tram', 'metro'])],
-            'dateTime' => ['nullable', 'string', 'date_format:d-m-Y H:i'],
+            'dateTime' => ['nullable', 'string', 'date_format:Y-m-d\TH:i,d-m-Y H:i'],
         ]);
         $timezone = $validated['tz'] ?? 'Europe/Amsterdam';
         $boardUrl = route('departures.index', array_intersect_key($validated, array_flip(['stopId', 'tz', 'mode', 'dateTime'])));

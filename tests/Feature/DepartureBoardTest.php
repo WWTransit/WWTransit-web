@@ -11,7 +11,7 @@ use Tests\TestCase;
 class DepartureBoardTest extends TestCase
 {
     #[DataProvider('selectedDateTimes')]
-    public function test_dutch_date_time_is_converted_to_utc_for_the_api(string $dateTime, string $timezone, string $expectedUtc): void
+    public function test_selected_date_time_is_converted_to_utc_and_shown_in_the_picker(string $dateTime, string $timezone, string $expectedUtc, string $expectedInput): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-11T12:34:56Z'));
         Http::preventStrayRequests();
@@ -20,7 +20,7 @@ class DepartureBoardTest extends TestCase
 
         $response = $this->get($url, ['X-Departure-Board' => '1']);
 
-        $response->assertOk()->assertSee('name="dateTime"', false)->assertSee('value="'.e($dateTime).'"', false)
+        $response->assertOk()->assertSee('type="datetime-local"', false)->assertSee('value="'.e($expectedInput).'"', false)
             ->assertSee('data-board-url="'.e($url).'"', false)
             ->assertSee('href="'.e($url).'"', false)
             ->assertSee('href="'.e(route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'train'])).'"', false);
@@ -30,10 +30,12 @@ class DepartureBoardTest extends TestCase
     public static function selectedDateTimes(): array
     {
         return [
-            'Dutch winter time' => ['28-11-2026 14:00', 'Europe/Amsterdam', '2026-11-28T13:00:00+00:00'],
-            'Dutch summer time' => ['28-06-2027 14:00', 'Europe/Amsterdam', '2027-06-28T12:00:00+00:00'],
-            'different timezone' => ['28-11-2026 14:00', 'Europe/London', '2026-11-28T14:00:00+00:00'],
-            'local date differs from UTC' => ['01-01-2027 00:15', 'Europe/Amsterdam', '2026-12-31T23:15:00+00:00'],
+            'Dutch winter time' => ['28-11-2026 14:00', 'Europe/Amsterdam', '2026-11-28T13:00:00+00:00', '2026-11-28T14:00'],
+            'Dutch summer time' => ['28-06-2027 14:00', 'Europe/Amsterdam', '2027-06-28T12:00:00+00:00', '2027-06-28T14:00'],
+            'different timezone' => ['28-11-2026 14:00', 'Europe/London', '2026-11-28T14:00:00+00:00', '2026-11-28T14:00'],
+            'local date differs from UTC' => ['01-01-2027 00:15', 'Europe/Amsterdam', '2026-12-31T23:15:00+00:00', '2027-01-01T00:15'],
+            'picker winter time' => ['2026-11-28T14:00', 'Europe/Amsterdam', '2026-11-28T13:00:00+00:00', '2026-11-28T14:00'],
+            'picker summer time' => ['2027-06-28T14:00', 'Europe/Amsterdam', '2027-06-28T12:00:00+00:00', '2027-06-28T14:00'],
         ];
     }
 
@@ -81,18 +83,19 @@ class DepartureBoardTest extends TestCase
 
         $response = $this->getJson(route('departures.index', ['dateTime' => $dateTime]));
 
-        $response->assertUnprocessable()->assertJsonValidationErrors('dateTime')->assertSeeText('dd-mm-jjjj uu:mm');
+        $response->assertUnprocessable()->assertJsonValidationErrors('dateTime')->assertSeeText('datum- en tijdkiezer');
         Http::assertNothingSent();
     }
 
     public static function invalidDateTimes(): array
     {
         return [
-            'ISO instead of Dutch notation' => ['2026-11-28T14:00'],
+            'impossible picker date' => ['2027-02-31T14:00'],
             'impossible date' => ['31-02-2027 14:00'],
             'invalid hour' => ['28-11-2026 25:00'],
             'no time' => ['28-11-2026'],
             'array instead of text' => [['28-11-2026 14:00']],
+            'invalid picker hour' => ['2026-11-28T25:00'],
         ];
     }
 
@@ -100,7 +103,7 @@ class DepartureBoardTest extends TestCase
     {
         Http::preventStrayRequests();
 
-        $response = $this->getJson(route('departures.index', ['dateTime' => '28-03-2027 02:30', 'tz' => 'Europe/Amsterdam']));
+        $response = $this->getJson(route('departures.index', ['dateTime' => '2027-03-28T02:30', 'tz' => 'Europe/Amsterdam']));
 
         $response->assertUnprocessable()->assertJsonValidationErrors('dateTime')
             ->assertSeeText('Dit tijdstip bestaat niet in de gekozen tijdzone.');
@@ -115,7 +118,7 @@ class DepartureBoardTest extends TestCase
         $response = $this->followingRedirects()->from(route('departures.index'))->get(route('departures.index', ['dateTime' => '31-02-2027 14:00']));
 
         $response->assertOk()->assertSee('value="31-02-2027 14:00"', false)
-            ->assertSeeText('Vul een geldige datum en tijd in als dd-mm-jjjj uu:mm')
+            ->assertSeeText('Kies een geldige datum en tijd met de datum- en tijdkiezer')
             ->assertSee('aria-invalid="true"', false);
         Http::assertSentCount(1);
     }

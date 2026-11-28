@@ -150,7 +150,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .example-detail { display: flex; gap: 12px; font-size: 13px; color: var(--ww-muted); line-height: 1.8; }
 .example-detail .icon { color: var(--ww-teal); margin-top: 2px; }
 
-.departure-page { padding: 52px 0 65px; min-height: 65vh; }
+.departure-page { padding: 10px 0 65px; min-height: 65vh; }
 .departure-context { display: flex; gap: 15px 30px; flex-wrap: wrap; margin: 28px 0 20px; color: var(--ww-muted); font-size: 12px; }
 .departure-context > span { display: inline-flex; align-items: center; gap: 7px; }
 .departure-context .icon { width: 17px; height: 17px; color: var(--ww-teal); }
@@ -231,7 +231,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
     .open-banner { padding: 33px; }
 }
 @media (max-width: 767.98px) {
-    .container { padding-left: 23px; padding-right: 23px; }
+    .container { padding-left: 12px; padding-right: 12px; }
     .hero { padding-bottom: 30px; }
     .hero h1 { font-size: 55px; max-width: 420px; }
     .hero-copy { max-width: 480px; font-size: 15px; }

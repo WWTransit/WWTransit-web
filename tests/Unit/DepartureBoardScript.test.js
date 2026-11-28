@@ -148,12 +148,12 @@ test('selecting all modes submits an empty mode to clear the filter', async () =
     assert.equal(new URL(browser.calls[0].url).searchParams.get('mode'), '');
 });
 
-test('filter submission sends the Dutch date and time unchanged to Laravel', async () => {
+test('filter submission sends the picker date and time unchanged to Laravel', async () => {
     const browser = page();
 
-    await browser.filter('train', '28-11-2026 14:00');
+    await browser.filter('train', '2026-11-28T14:00');
 
-    assert.equal(new URL(browser.calls[0].url).searchParams.get('dateTime'), '28-11-2026 14:00');
+    assert.equal(new URL(browser.calls[0].url).searchParams.get('dateTime'), '2026-11-28T14:00');
 });
 
 test('choosing another stop preserves the selected date and time', async () => {

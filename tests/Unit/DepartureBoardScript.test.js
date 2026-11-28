@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../../resources/js/departure-board.js', import.meta.url), 'utf8');
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function page({ updateFails = false, boardFails = false } = {}) {
+function page({ updateFails = false, boardFails = false, dateTime = null } = {}) {
     const calls = [];
     const frames = [];
     const listeners = {};
@@ -21,7 +21,7 @@ function page({ updateFails = false, boardFails = false } = {}) {
         ...nextBoard,
         dataset: {
             ...nextBoard.dataset,
-            boardUrl: 'http://localhost/vertrektijden?stopId=initial',
+            boardUrl: `http://localhost/vertrektijden?stopId=initial${dateTime ? `&dateTime=${encodeURIComponent(dateTime)}` : ''}`,
             selectionUrl: '/haltes/selecteren', identifierUpdateUrl: '/haltes/identifier',
         },
         replaceWith(value) { board = value; },
@@ -60,11 +60,11 @@ function page({ updateFails = false, boardFails = false } = {}) {
             await settle();
         },
         paint() { frames.shift()(); },
-        async filter(mode) {
+        async filter(mode, selectedDateTime = '') {
             let prevented = false;
             const form = {
                 action: 'http://localhost/vertrektijden',
-                fields: [['stopId', 'initial'], ['tz', 'Europe/London'], ['mode', mode]],
+                fields: [['stopId', 'initial'], ['tz', 'Europe/London'], ['mode', mode], ['dateTime', selectedDateTime]],
             };
             listeners.submit({
                 target: { closest() { return form; } },
@@ -146,4 +146,30 @@ test('selecting all modes submits an empty mode to clear the filter', async () =
     await browser.filter('');
 
     assert.equal(new URL(browser.calls[0].url).searchParams.get('mode'), '');
+});
+
+test('filter submission sends the Dutch date and time unchanged to Laravel', async () => {
+    const browser = page();
+
+    await browser.filter('train', '28-11-2026 14:00');
+
+    assert.equal(new URL(browser.calls[0].url).searchParams.get('dateTime'), '28-11-2026 14:00');
+});
+
+test('choosing another stop preserves the selected date and time', async () => {
+    const browser = page({ dateTime: '28-11-2026 14:00' });
+
+    await browser.click();
+
+    const url = new URL(browser.calls[1].url);
+    assert.equal(url.searchParams.get('dateTime'), '28-11-2026 14:00');
+    assert.equal(url.searchParams.get('stopId'), 'clicked');
+});
+
+test('the now link can clear the selected date and time', async () => {
+    const browser = page({ dateTime: '28-11-2026 14:00' });
+
+    await browser.click(null);
+
+    assert.equal(new URL(browser.calls[0].url).searchParams.has('dateTime'), false);
 });

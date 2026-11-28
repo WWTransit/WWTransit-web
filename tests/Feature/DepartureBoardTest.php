@@ -10,6 +10,116 @@ use Tests\TestCase;
 
 class DepartureBoardTest extends TestCase
 {
+    #[DataProvider('selectedDateTimes')]
+    public function test_dutch_date_time_is_converted_to_utc_for_the_api(string $dateTime, string $timezone, string $expectedUtc): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-11T12:34:56Z'));
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
+        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'train', 'dateTime' => $dateTime]);
+
+        $response = $this->get($url, ['X-Departure-Board' => '1']);
+
+        $response->assertOk()->assertSee('name="dateTime"', false)->assertSee('value="'.e($dateTime).'"', false)
+            ->assertSee('data-board-url="'.e($url).'"', false)
+            ->assertSee('href="'.e($url).'"', false)
+            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'train'])).'"', false);
+        Http::assertSent(fn (Request $request): bool => $request['time'] === $expectedUtc && (int) $request['window'] === 3600);
+    }
+
+    public static function selectedDateTimes(): array
+    {
+        return [
+            'Dutch winter time' => ['28-11-2026 14:00', 'Europe/Amsterdam', '2026-11-28T13:00:00+00:00'],
+            'Dutch summer time' => ['28-06-2027 14:00', 'Europe/Amsterdam', '2027-06-28T12:00:00+00:00'],
+            'different timezone' => ['28-11-2026 14:00', 'Europe/London', '2026-11-28T14:00:00+00:00'],
+            'local date differs from UTC' => ['01-01-2027 00:15', 'Europe/Amsterdam', '2026-12-31T23:15:00+00:00'],
+        ];
+    }
+
+    public function test_selected_future_hour_filters_departures_and_is_preserved_in_trip_links(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-11T12:00:00Z'));
+        Http::preventStrayRequests();
+        $events = [];
+
+        foreach (['before' => '12:59', 'start' => '13:00', 'end' => '14:00', 'after' => '14:01'] as $id => $time) {
+            $event = $this->departure($id, $time);
+            $event['place']['scheduledDeparture'] = '2026-11-12T'.$time.':00Z';
+            $events[] = $event;
+        }
+
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => $events])]);
+
+        $response = $this->get(route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/Amsterdam', 'dateTime' => '12-11-2026 14:00']));
+
+        $response->assertOk()->assertSeeText('12-11-2026 14:00 – 12-11-2026 15:00')
+            ->assertSeeText('Opgevraagd om 13:00:00')
+            ->assertSee('href="'.e(route('trips.show', ['tripId' => 'start', 'stopId' => 'test-stop', 'tz' => 'Europe/Amsterdam', 'dateTime' => '12-11-2026 14:00'])).'"', false);
+        $this->assertSame(['start', 'end'], $response->viewData('departures')->pluck('trip_id')->all());
+        Http::assertSentCount(1);
+    }
+
+    public function test_empty_date_time_uses_the_current_time_and_clears_the_date_filter(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-11T12:34:56Z'));
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
+
+        $response = $this->get(route('departures.index', ['dateTime' => '']));
+
+        $response->assertOk();
+        $this->assertNull($response->viewData('selectedDateTime'));
+        $this->assertStringNotContainsString('dateTime', $response->viewData('boardUrl'));
+        Http::assertSent(fn (Request $request): bool => $request['time'] === '2026-11-11T12:34:56+00:00');
+    }
+
+    #[DataProvider('invalidDateTimes')]
+    public function test_invalid_date_time_is_rejected_before_an_api_request(mixed $dateTime): void
+    {
+        Http::preventStrayRequests();
+
+        $response = $this->getJson(route('departures.index', ['dateTime' => $dateTime]));
+
+        $response->assertUnprocessable()->assertJsonValidationErrors('dateTime')->assertSeeText('dd-mm-jjjj uu:mm');
+        Http::assertNothingSent();
+    }
+
+    public static function invalidDateTimes(): array
+    {
+        return [
+            'ISO instead of Dutch notation' => ['2026-11-28T14:00'],
+            'impossible date' => ['31-02-2027 14:00'],
+            'invalid hour' => ['28-11-2026 25:00'],
+            'no time' => ['28-11-2026'],
+            'array instead of text' => [['28-11-2026 14:00']],
+        ];
+    }
+
+    public function test_nonexistent_time_during_the_summer_time_transition_is_rejected(): void
+    {
+        Http::preventStrayRequests();
+
+        $response = $this->getJson(route('departures.index', ['dateTime' => '28-03-2027 02:30', 'tz' => 'Europe/Amsterdam']));
+
+        $response->assertUnprocessable()->assertJsonValidationErrors('dateTime')
+            ->assertSeeText('Dit tijdstip bestaat niet in de gekozen tijdzone.');
+        Http::assertNothingSent();
+    }
+
+    public function test_invalid_date_time_is_shown_with_the_original_input_in_the_filter_form(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
+
+        $response = $this->followingRedirects()->from(route('departures.index'))->get(route('departures.index', ['dateTime' => '31-02-2027 14:00']));
+
+        $response->assertOk()->assertSee('value="31-02-2027 14:00"', false)
+            ->assertSeeText('Vul een geldige datum en tijd in als dd-mm-jjjj uu:mm')
+            ->assertSee('aria-invalid="true"', false);
+        Http::assertSentCount(1);
+    }
+
     #[DataProvider('transportModes')]
     public function test_board_shows_only_departures_for_the_selected_transport_mode(string $mode, array $expectedTrips): void
     {
@@ -264,7 +374,7 @@ class DepartureBoardTest extends TestCase
 
         $response = $this->get(route('departures.index'));
 
-        $response->assertOk()->assertSeeText('23:45 – 00:45')->assertSeeText('00:15');
+        $response->assertOk()->assertSeeText('11-11-2026 23:45 – 12-11-2026 00:45')->assertSeeText('00:15');
         Http::assertSentCount(1);
     }
 

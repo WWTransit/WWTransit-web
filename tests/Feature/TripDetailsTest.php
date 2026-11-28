@@ -10,6 +10,19 @@ use Tests\TestCase;
 
 class TripDetailsTest extends TestCase
 {
+    public function test_selected_board_date_time_is_preserved_in_the_return_and_refresh_links(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$this->leg()]])]);
+        $query = ['tripId' => 'test-trip', 'stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'train', 'dateTime' => '28-11-2026 14:00'];
+
+        $response = $this->get(route('trips.show', $query));
+
+        $response->assertOk()->assertSee('href="'.e(route('trips.show', $query)).'"', false)
+            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'train', 'dateTime' => '28-11-2026 14:00'])).'"', false);
+        Http::assertSent(fn (Request $request): bool => $request['tripId'] === 'test-trip' && ! isset($request['dateTime']));
+    }
+
     public function test_board_links_to_trip_details_and_preserves_the_selected_stop_timezone_and_mode(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-27T12:00:00Z'));

@@ -12,6 +12,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use UnexpectedValueException;
 
 class DepartureController extends Controller
@@ -23,13 +24,29 @@ class DepartureController extends Controller
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
             'mode' => ['nullable', 'string', Rule::in(array_keys($transportModes))],
+            'dateTime' => ['nullable', 'string', 'date_format:d-m-Y H:i'],
+        ], [
+            'dateTime.string' => 'Vul een datum en tijd in als dd-mm-jjjj uu:mm, bijvoorbeeld 28-11-2026 14:00.',
+            'dateTime.date_format' => 'Vul een geldige datum en tijd in als dd-mm-jjjj uu:mm, bijvoorbeeld 28-11-2026 14:00.',
         ]);
         $selectedMode = $validated['mode'] ?? null;
+        $selectedDateTime = $validated['dateTime'] ?? null;
         $timezone = $validated['tz'] ?? 'Europe/Amsterdam';
         $stopId = $validated['stopId'] ?? config('services.transitous.stop_id');
         $stopName = $stopId === config('services.transitous.stop_id') ? 'Rotterdam Centraal' : 'Geselecteerde halte';
-        $boardUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null, 'mode' => $selectedMode]);
-        $from = CarbonImmutable::now($timezone)->startOfSecond();
+        $boardUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null, 'mode' => $selectedMode, 'dateTime' => $selectedDateTime]);
+        $nowUrl = route('departures.index', ['stopId' => $stopId, 'tz' => $validated['tz'] ?? null, 'mode' => $selectedMode]);
+        $updatedAt = CarbonImmutable::now($timezone)->startOfSecond();
+        $from = $selectedDateTime === null
+            ? $updatedAt
+            : CarbonImmutable::createFromFormat('!d-m-Y H:i', $selectedDateTime, $timezone);
+
+        if ($selectedDateTime !== null && $from->format('d-m-Y H:i') !== $selectedDateTime) {
+            throw ValidationException::withMessages([
+                'dateTime' => 'Dit tijdstip bestaat niet in de gekozen tijdzone. Kies een ander tijdstip.',
+            ]);
+        }
+
         $until = $from->addHour();
         $departures = collect();
         $error = null;
@@ -83,6 +100,9 @@ class DepartureController extends Controller
             'stopId' => $stopId,
             'transportModes' => $transportModes,
             'selectedMode' => $selectedMode,
+            'selectedDateTime' => $selectedDateTime,
+            'nowUrl' => $nowUrl,
+            'updatedAt' => $updatedAt,
         ]);
 
         return response(

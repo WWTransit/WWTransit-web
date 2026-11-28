@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="De komende 60 minuten aan OV-vertrekken bij {{ $stopName }}, met reisinformatie van Transitous.">
+        <meta name="description" content="Een uur aan OV-vertrekken bij {{ $stopName }}, met reisinformatie van Transitous.">
         <meta name="theme-color" content="#1c6266">
         <title>Vertrektijden {{ $stopName }} — WWTransit</title>
         <link rel="icon" type="image/png" href="{{ asset('wwtransit-logo.png') }}">
@@ -34,7 +34,7 @@
                     <div class="col-md-8">
                         <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Jouw volgende verbinding</span>
                         <h1 class="section-heading mt-3 mb-2">{{ $stopName }}</h1>
-                        <p class="section-intro mb-0">Vertrekken in de komende 60 minuten. Kies welk vervoersmiddel je wilt zien.</p>
+                        <p class="section-intro mb-0">Vertrekken in het gekozen uur. Kies je datum, tijd en vervoersmiddel.</p>
                     </div>
                     <div class="col-md-4 text-md-end">
                         <a class="btn btn-brand" href="{{ $boardUrl }}" data-departure-link><x-icon name="clock" /> Vertrektijden verversen</a>
@@ -44,6 +44,11 @@
                 <form action="{{ route('departures.index') }}" method="GET" class="row align-items-end gy-3 mb-4" data-departure-filters>
                     <input type="hidden" name="stopId" value="{{ $stopId }}">
                     <input type="hidden" name="tz" value="{{ $timezone }}">
+                    <div class="col-sm-6 col-md-4">
+                        <label for="departure-date-time" class="form-label">Datum en tijd</label>
+                        <input id="departure-date-time" name="dateTime" type="text" @class(['form-control', 'is-invalid' => $errors->has('dateTime')]) value="{{ old('dateTime', $selectedDateTime) }}" placeholder="dd-mm-jjjj uu:mm" maxlength="16" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4} [0-9]{2}:[0-9]{2}" aria-describedby="departure-date-time-help departure-date-time-error" @if ($errors->has('dateTime')) aria-invalid="true" @endif>
+                        <div id="departure-date-time-error" class="invalid-feedback" role="alert">@error('dateTime'){{ $message }}@enderror</div>
+                    </div>
                     <div class="col-sm-6 col-md-4">
                         <label for="departure-mode" class="form-label">Vervoersmiddel</label>
                         <select id="departure-mode" name="mode" class="form-select">
@@ -55,11 +60,15 @@
                     </div>
                     <div class="col-sm-auto">
                         <button type="submit" class="btn btn-outline-brand">Filter toepassen</button>
+                        <a class="btn btn-outline-brand" href="{{ $nowUrl }}" data-departure-link>Nu</a>
+                    </div>
+                    <div class="col-12">
+                        <p id="departure-date-time-help" class="form-text mb-0">Bijvoorbeeld 28-11-2026 14:00. Laat leeg voor vertrekken vanaf nu. Tijdzone: {{ $timezone }}.</p>
                     </div>
                 </form>
 
                 <div class="departure-context">
-                    <span><x-icon name="clock" /> {{ $from->format('H:i') }} – {{ $until->format('H:i') }} <small>({{ $timezone }})</small></span>
+                    <span><x-icon name="clock" /> {{ $from->format('d-m-Y H:i') }} – {{ $until->format('d-m-Y H:i') }} <small>({{ $timezone }})</small></span>
                     <span><x-icon name="pin" /> Station en haltes binnen {{ $radius }} meter</span>
                 </div>
 
@@ -77,7 +86,7 @@
                         @if ($selectedMode !== null)
                             <p>Geen vertrekken voor het gekozen vervoersmiddel ({{ $transportModes[$selectedMode] }}) bij {{ $stopName }}. Kies Alles om alle vervoersmiddelen te bekijken.</p>
                         @else
-                            <p>Transitous geeft voor de komende 60 minuten geen vertrekken door bij {{ $stopName }}.</p>
+                            <p>Transitous geeft voor het gekozen uur geen vertrekken door bij {{ $stopName }}.</p>
                         @endif
                     </div>
                 @else
@@ -95,7 +104,7 @@
                                             @endif
                                         </td>
                                         <td><span @class(['departure-line', 'mode-'.$departure['mode_icon']])><x-icon :name="$departure['mode_icon']" /> {{ $departure['line'] }}</span><small class="departure-mode">{{ $departure['mode_label'] }}</small></td>
-                                        <td class="departure-destination-cell"><a href="{{ route('trips.show', ['tripId' => $departure['trip_id'], 'stopId' => $stopId, 'tz' => $timezone, 'mode' => $selectedMode]) }}"><strong>{{ $departure['destination'] }}</strong></a><small>{{ $departure['stop_name'] }}</small></td>
+                                        <td class="departure-destination-cell"><a href="{{ route('trips.show', ['tripId' => $departure['trip_id'], 'stopId' => $stopId, 'tz' => $timezone, 'mode' => $selectedMode, 'dateTime' => $selectedDateTime]) }}"><strong>{{ $departure['destination'] }}</strong></a><small>{{ $departure['stop_name'] }}</small></td>
                                         <td class="departure-platform">
                                             {{ $departure['track'] ?? 'Onbekend' }}
                                             @if ($departure['scheduled_track'] && $departure['track'] !== $departure['scheduled_track'])
@@ -108,7 +117,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <p class="departure-count">{{ $departures->count() }} vertrekken · Opgevraagd om {{ $from->format('H:i:s') }} · Gebruik de verversknop voor nieuwe informatie.</p>
+                    <p class="departure-count">{{ $departures->count() }} vertrekken · Opgevraagd om {{ $updatedAt->format('H:i:s') }} · Gebruik de verversknop voor nieuwe informatie.</p>
                 @endif
                 </section>
                 @endfragment

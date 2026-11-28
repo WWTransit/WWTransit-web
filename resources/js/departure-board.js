@@ -100,7 +100,7 @@ if (initialBoard) {
 
             currentBoard.replaceWith(nextBoard);
             document.title = `Vertrektijden ${nextBoard.dataset.stopName} — WWTransit`;
-            document.querySelector('meta[name="description"]').content = `De komende 60 minuten aan OV-vertrekken bij ${nextBoard.dataset.stopName}, met reisinformatie van Transitous.`;
+            document.querySelector('meta[name="description"]').content = `Een uur aan OV-vertrekken bij ${nextBoard.dataset.stopName}, met reisinformatie van Transitous.`;
             document.dispatchEvent(new CustomEvent('departure-board-loaded', { detail: { stopName: nextBoard.dataset.stopName } }));
             status.textContent = nextBoard.dataset.boardError === 'true'
                 ? 'De vertrektijden zijn tijdelijk niet beschikbaar. Je kunt opnieuw proberen of een andere halte zoeken.'
@@ -150,6 +150,15 @@ if (initialBoard) {
 
         if (url.origin !== window.location.origin || url.pathname !== boardPath) {
             return;
+        }
+
+        if (link.dataset.stopSelection) {
+            const currentUrl = new URL(document.getElementById('departure-board').dataset.boardUrl, window.location.origin);
+            const dateTime = currentUrl.searchParams.get('dateTime');
+
+            if (dateTime) {
+                url.searchParams.set('dateTime', dateTime);
+            }
         }
 
         event.preventDefault();

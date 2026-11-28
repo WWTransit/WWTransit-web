@@ -154,10 +154,12 @@ if (initialBoard) {
 
         if (link.dataset.stopSelection) {
             const currentUrl = new URL(document.getElementById('departure-board').dataset.boardUrl, window.location.origin);
-            const dateTime = currentUrl.searchParams.get('dateTime');
+            for (const filter of ['dateTime', 'mode']) {
+                const value = currentUrl.searchParams.get(filter);
 
-            if (dateTime) {
-                url.searchParams.set('dateTime', dateTime);
+                if (value) {
+                    url.searchParams.set(filter, value);
+                }
             }
         }
 

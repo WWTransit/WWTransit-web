@@ -16,14 +16,14 @@ class DepartureBoardTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-11-11T12:34:56Z'));
         Http::preventStrayRequests();
         Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
-        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'train', 'dateTime' => $dateTime]);
+        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'REGIONAL_RAIL', 'dateTime' => $dateTime]);
 
         $response = $this->get($url, ['X-Departure-Board' => '1']);
 
         $response->assertOk()->assertSee('type="datetime-local"', false)->assertSee('value="'.e($expectedInput).'"', false)
             ->assertSee('data-board-url="'.e($url).'"', false)
             ->assertSee('href="'.e($url).'"', false)
-            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'train'])).'"', false);
+            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'test-stop', 'tz' => $timezone, 'mode' => 'REGIONAL_RAIL'])).'"', false);
         Http::assertSent(fn (Request $request): bool => $request['time'] === $expectedUtc && (int) $request['window'] === 3600);
     }
 
@@ -124,18 +124,12 @@ class DepartureBoardTest extends TestCase
     }
 
     #[DataProvider('transportModes')]
-    public function test_board_shows_only_departures_for_the_selected_transport_mode(string $mode, array $expectedTrips): void
+    public function test_board_requests_the_selected_transport_mode_from_transitous(string $mode): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-11T12:00:00Z'));
         Http::preventStrayRequests();
         Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => [
-            $this->departure('regional', '12:05', ['mode' => 'REGIONAL_RAIL']),
-            $this->departure('highspeed', '12:10', ['mode' => 'HIGHSPEED_RAIL']),
-            $this->departure('bus', '12:15'),
-            $this->departure('coach', '12:20', ['mode' => 'COACH']),
-            $this->departure('tram', '12:25', ['mode' => 'TRAM']),
-            $this->departure('metro', '12:30', ['mode' => 'SUBWAY']),
-            $this->departure('other', '12:35', ['mode' => 'FERRY']),
+            $this->departure('selected-trip', '12:05', ['mode' => $mode ?: 'BUS']),
         ]])]);
         $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/Amsterdam', 'mode' => $mode]);
 
@@ -146,19 +140,31 @@ class DepartureBoardTest extends TestCase
             ->assertSee('value="'.$mode.'" selected', false)
             ->assertSee('name="stopId" value="test-stop"', false)
             ->assertSee('name="tz" value="Europe/Amsterdam"', false);
-        $this->assertSame($expectedTrips, $response->viewData('departures')->pluck('trip_id')->all());
-        Http::assertSentCount(1);
+        $this->assertSame(['selected-trip'], $response->viewData('departures')->pluck('trip_id')->all());
+        Http::assertSent(fn (Request $request): bool => $request['mode'] === ($mode === '' ? 'TRANSIT' : $mode));
     }
 
-    /** @return array<string, array{string, list<string>}> */
+    /** @return array<string, array{string}> */
     public static function transportModes(): array
     {
         return [
-            'trains' => ['train', ['regional', 'highspeed']],
-            'buses' => ['bus', ['bus', 'coach']],
-            'trams' => ['tram', ['tram']],
-            'metros' => ['metro', ['metro']],
-            'all modes' => ['', ['regional', 'highspeed', 'bus', 'coach', 'tram', 'metro', 'other']],
+            'high speed train' => ['HIGHSPEED_RAIL'],
+            'intercity train' => ['LONG_DISTANCE'],
+            'night train' => ['NIGHT_RAIL'],
+            'regional train' => ['REGIONAL_RAIL'],
+            'suburban train' => ['SUBURBAN'],
+            'metro' => ['SUBWAY'],
+            'tram' => ['TRAM'],
+            'bus' => ['BUS'],
+            'coach' => ['COACH'],
+            'ferry' => ['FERRY'],
+            'airplane' => ['AIRPLANE'],
+            'funicular' => ['FUNICULAR'],
+            'aerial lift' => ['AERIAL_LIFT'],
+            'on demand' => ['ODM'],
+            'ride sharing' => ['RIDE_SHARING'],
+            'other' => ['OTHER'],
+            'all modes' => [''],
         ];
     }
 
@@ -166,13 +172,13 @@ class DepartureBoardTest extends TestCase
     {
         Http::preventStrayRequests();
         Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
-        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/London', 'mode' => 'bus']);
+        $url = route('departures.index', ['stopId' => 'test-stop', 'tz' => 'Europe/London', 'mode' => 'BUS']);
 
         $response = $this->get($url, ['X-Departure-Board' => '1']);
 
         $response->assertOk()->assertSee('data-board-url="'.e($url).'"', false)
             ->assertSee('href="'.e($url).'"', false)
-            ->assertSee('value="bus" selected', false);
+            ->assertSee('value="BUS" selected', false);
         Http::assertSentCount(1);
     }
 
@@ -180,13 +186,11 @@ class DepartureBoardTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-11T12:00:00Z'));
         Http::preventStrayRequests();
-        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => [
-            $this->departure('bus', '12:10'),
-        ]])]);
+        Http::fake(['api.transitous.org/api/v6/stoptimes*' => Http::response(['stopTimes' => []])]);
 
-        $response = $this->get(route('departures.index', ['mode' => 'train']));
+        $response = $this->get(route('departures.index', ['mode' => 'REGIONAL_RAIL']));
 
-        $response->assertOk()->assertSeeText('Geen vertrekken voor het gekozen vervoersmiddel (Trein)')
+        $response->assertOk()->assertSeeText('Geen vertrekken voor het gekozen vervoersmiddel (Regionale trein / Sprinter)')
             ->assertDontSeeText('Zuidplein');
         Http::assertSentCount(1);
     }
@@ -207,7 +211,9 @@ class DepartureBoardTest extends TestCase
     {
         return [
             'unknown mode' => ['plane'],
-            'array instead of text' => [['train']],
+            'array instead of text' => [['BUS', 'TRAM']],
+            'street mode' => ['WALK'],
+            'deprecated metro name' => ['METRO'],
         ];
     }
 

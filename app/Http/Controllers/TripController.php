@@ -21,7 +21,7 @@ class TripController extends Controller
             'tripId' => ['required', 'string', 'max:2048'],
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
-            'mode' => ['nullable', 'string', Rule::in(['train', 'bus', 'tram', 'metro'])],
+            'mode' => ['nullable', 'string', Rule::in(array_keys(config('services.transitous.modes')))],
             'dateTime' => ['nullable', 'string', 'date_format:Y-m-d\TH:i,d-m-Y H:i'],
         ]);
         $timezone = $validated['tz'] ?? 'Europe/Amsterdam';

@@ -14,12 +14,12 @@ class TripDetailsTest extends TestCase
     {
         Http::preventStrayRequests();
         Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$this->leg()]])]);
-        $query = ['tripId' => 'test-trip', 'stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'train', 'dateTime' => '2026-11-28T14:00'];
+        $query = ['tripId' => 'test-trip', 'stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'REGIONAL_RAIL', 'dateTime' => '2026-11-28T14:00'];
 
         $response = $this->get(route('trips.show', $query));
 
         $response->assertOk()->assertSee('href="'.e(route('trips.show', $query)).'"', false)
-            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'train', 'dateTime' => '2026-11-28T14:00'])).'"', false);
+            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'REGIONAL_RAIL', 'dateTime' => '2026-11-28T14:00'])).'"', false);
         Http::assertSent(fn (Request $request): bool => $request['tripId'] === 'test-trip' && ! isset($request['dateTime']));
     }
 
@@ -33,10 +33,10 @@ class TripDetailsTest extends TestCase
             'place' => ['name' => 'Beginhalte', 'scheduledDeparture' => '2026-11-27T12:05:00Z'],
         ]]])]);
 
-        $response = $this->get(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/London', 'mode' => 'bus']));
+        $response = $this->get(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/London', 'mode' => 'BUS']));
 
         $response->assertOk()->assertSee('href="'.e(route('trips.show', [
-            'tripId' => 'dated:trip/with+special?characters', 'stopId' => 'selected-stop', 'tz' => 'Europe/London', 'mode' => 'bus',
+            'tripId' => 'dated:trip/with+special?characters', 'stopId' => 'selected-stop', 'tz' => 'Europe/London', 'mode' => 'BUS',
         ])).'"', false);
         Http::assertSentCount(1);
     }
@@ -53,13 +53,13 @@ class TripDetailsTest extends TestCase
         Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$leg]])]);
 
         $response = $this->get(route('trips.show', [
-            'tripId' => 'trip/with+special?characters', 'stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'bus',
+            'tripId' => 'trip/with+special?characters', 'stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'BUS',
         ]));
 
         $response->assertOk()->assertSeeTextInOrder(['Beginhalte', 'Tussenhalte', 'Eindhalte'])
             ->assertSeeText('13:12')->assertSeeText('13:13')
             ->assertSeeText('Gepland 13:10')->assertSeeText('+2 min')->assertSeeText('Was 3')
-            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'bus'])).'"', false)
+            ->assertSee('href="'.e(route('departures.index', ['stopId' => 'selected-stop', 'tz' => 'Europe/Amsterdam', 'mode' => 'BUS'])).'"', false)
             ->assertHeader('Cache-Control', 'no-store, private');
         Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://api.transitous.org/api/v6/trip?')
             && $request['tripId'] === 'trip/with+special?characters'

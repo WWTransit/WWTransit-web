@@ -19,7 +19,7 @@ class DepartureController extends Controller
 {
     public function index(Request $request, DepartureDeduplicator $deduplicator): Response
     {
-        $transportModes = ['train' => 'Trein', 'bus' => 'Bus', 'tram' => 'Tram', 'metro' => 'Metro'];
+        $transportModes = config('services.transitous.modes');
         $validated = $request->validate([
             'stopId' => ['sometimes', 'required', 'string', 'max:512'],
             'tz' => ['nullable', 'string', 'timezone'],
@@ -64,6 +64,7 @@ class DepartureController extends Controller
                     'window' => 3600,
                     'n' => 0,
                     'arriveBy' => false,
+                    'mode' => $selectedMode ?? 'TRANSIT',
                     'language' => 'nl',
                     'withAlerts' => false,
                 ])
@@ -81,7 +82,6 @@ class DepartureController extends Controller
             $departures = collect($deduplicator->deduplicate($payload['stopTimes']))
                 ->map(fn (mixed $event): array => $this->normalizeDeparture($event, $timezone))
                 ->filter(fn (array $departure): bool => $departure['departure']->betweenIncluded($from, $until))
-                ->filter(fn (array $departure): bool => $selectedMode === null || $departure['mode_icon'] === $selectedMode)
                 ->sortBy(fn (array $departure): int => $departure['departure']->getTimestamp())
                 ->values();
         } catch (ConnectionException|RequestException|UnexpectedValueException|InvalidFormatException $exception) {
@@ -146,6 +146,12 @@ class DepartureController extends Controller
             'SUBWAY' => ['Metro', 'metro'],
             'TRAM' => ['Tram', 'tram'],
             'BUS', 'COACH' => ['Bus', 'bus'],
+            'FERRY' => ['Veerboot', 'route'],
+            'AIRPLANE' => ['Vliegtuig', 'route'],
+            'FUNICULAR' => ['Kabelspoorweg', 'route'],
+            'AERIAL_LIFT' => ['Kabelbaan', 'route'],
+            'ODM' => ['Vervoer op afroep', 'bus'],
+            'RIDE_SHARING' => ['Gedeelde rit', 'route'],
             default => ['OV', 'route'],
         };
 

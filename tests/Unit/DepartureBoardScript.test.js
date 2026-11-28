@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../../resources/js/departure-board.js', import.meta.url), 'utf8');
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function page({ updateFails = false, boardFails = false, dateTime = null } = {}) {
+function page({ updateFails = false, boardFails = false, dateTime = null, mode = null } = {}) {
     const calls = [];
     const frames = [];
     const listeners = {};
@@ -21,7 +21,7 @@ function page({ updateFails = false, boardFails = false, dateTime = null } = {})
         ...nextBoard,
         dataset: {
             ...nextBoard.dataset,
-            boardUrl: `http://localhost/vertrektijden?stopId=initial${dateTime ? `&dateTime=${encodeURIComponent(dateTime)}` : ''}`,
+            boardUrl: `http://localhost/vertrektijden?stopId=initial${dateTime ? `&dateTime=${encodeURIComponent(dateTime)}` : ''}${mode ? `&mode=${mode}` : ''}`,
             selectionUrl: '/haltes/selecteren', identifierUpdateUrl: '/haltes/identifier',
         },
         replaceWith(value) { board = value; },
@@ -130,11 +130,11 @@ test('a failed board request does not start a metadata update', async () => {
 test('filter submission loads the board with the selected mode, stop and timezone', async () => {
     const browser = page();
 
-    assert.equal(await browser.filter('train'), true);
+    assert.equal(await browser.filter('REGIONAL_RAIL'), true);
 
     assert.equal(browser.calls.length, 1);
     const url = new URL(browser.calls[0].url);
-    assert.equal(url.searchParams.get('mode'), 'train');
+    assert.equal(url.searchParams.get('mode'), 'REGIONAL_RAIL');
     assert.equal(url.searchParams.get('stopId'), 'initial');
     assert.equal(url.searchParams.get('tz'), 'Europe/London');
     assert.equal(browser.calls[0].options.headers['X-Departure-Board'], '1');
@@ -151,19 +151,30 @@ test('selecting all modes submits an empty mode to clear the filter', async () =
 test('filter submission sends the picker date and time unchanged to Laravel', async () => {
     const browser = page();
 
-    await browser.filter('train', '2026-11-28T14:00');
+    await browser.filter('REGIONAL_RAIL', '2026-11-28T14:00');
 
     assert.equal(new URL(browser.calls[0].url).searchParams.get('dateTime'), '2026-11-28T14:00');
 });
 
-test('choosing another stop preserves the selected date and time', async () => {
-    const browser = page({ dateTime: '28-11-2026 14:00' });
+test('choosing another stop preserves the selected date, time and transport mode', async () => {
+    const browser = page({ dateTime: '28-11-2026 14:00', mode: 'SUBWAY' });
 
     await browser.click();
 
     const url = new URL(browser.calls[1].url);
     assert.equal(url.searchParams.get('dateTime'), '28-11-2026 14:00');
+    assert.equal(url.searchParams.get('mode'), 'SUBWAY');
     assert.equal(url.searchParams.get('stopId'), 'clicked');
+});
+
+test('choosing another stop preserves the transport mode without a date filter', async () => {
+    const browser = page({ mode: 'FERRY' });
+
+    await browser.click();
+
+    const url = new URL(browser.calls[1].url);
+    assert.equal(url.searchParams.get('mode'), 'FERRY');
+    assert.equal(url.searchParams.has('dateTime'), false);
 });
 
 test('the now link can clear the selected date and time', async () => {

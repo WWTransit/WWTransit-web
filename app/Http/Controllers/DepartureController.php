@@ -102,7 +102,7 @@ class DepartureController extends Controller
             'transportModes' => $transportModes,
             'selectedMode' => $selectedMode,
             'selectedDateTime' => $selectedDateTime,
-            'dateTimeInputValue' => $selectedDateTime === null ? null : $from->format('Y-m-d\TH:i'),
+            'dateTimeInputValue' => $from->format('Y-m-d\TH:i'),
             'nowUrl' => $nowUrl,
             'updatedAt' => $updatedAt,
         ]);

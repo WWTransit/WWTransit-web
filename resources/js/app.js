@@ -3,6 +3,7 @@ import 'bootstrap/js/dist/modal';
 import 'bootstrap/js/dist/tab';
 import './stop-search';
 import './departure-board';
+import './oebb-trains';
 
 document.querySelectorAll('#main-navigation .nav-link').forEach((link) => {
     link.addEventListener('click', () => {

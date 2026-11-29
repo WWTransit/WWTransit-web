@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminStopController;
 use App\Http\Controllers\AdminStopLinkController;
 use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DiscordAuthController;
+use App\Http\Controllers\OebbTrainController;
 use App\Http\Controllers\StopIdentifierUpdateController;
 use App\Http\Controllers\StopSearchController;
 use App\Http\Controllers\StopSelectionController;
@@ -26,6 +27,9 @@ Route::get('/vertrektijden', [DepartureController::class, 'index'])
     ->name('departures.index');
 
 Route::get('/rit', [TripController::class, 'show'])->name('trips.show');
+
+Route::get('/treinen', [OebbTrainController::class, 'index'])
+    ->middleware('throttle:30,1')->name('oebb-trains.index');
 
 Route::get('/haltes/zoeken', StopSearchController::class)
     ->name('stops.search');

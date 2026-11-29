@@ -70,7 +70,7 @@ class DepartureBoardTest extends TestCase
 
         $response = $this->get(route('departures.index', ['dateTime' => '']));
 
-        $response->assertOk();
+        $response->assertOk()->assertSee('value="2026-11-11T13:34"', false);
         $this->assertNull($response->viewData('selectedDateTime'));
         $this->assertStringNotContainsString('dateTime', $response->viewData('boardUrl'));
         Http::assertSent(fn (Request $request): bool => $request['time'] === '2026-11-11T12:34:56+00:00');

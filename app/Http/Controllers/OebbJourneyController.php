@@ -6,8 +6,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
@@ -44,7 +46,20 @@ class OebbJourneyController extends Controller
                     throw new UnexpectedValueException('ÖBB returned invalid journeys.');
                 }
 
-                $journeys = array_map($this->normalizeJourney(...), $payload['journeys']);
+                foreach ($payload['journeys'] as $result) {
+                    $journey = $this->normalizeJourney($result);
+                    $journey['reference'] = null;
+
+                    if (is_string($result['refreshToken'] ?? null) && $result['refreshToken'] !== '') {
+                        $journey['reference'] = Str::random(16);
+                        Cache::put('oebb:journey:'.$journey['reference'], [
+                            'refresh_token' => $result['refreshToken'],
+                            'search' => $search,
+                        ], now()->addHours(24));
+                    }
+
+                    $journeys[] = $journey;
+                }
             } catch (RuntimeException|JsonException|InvalidArgumentException $exception) {
                 Log::warning('ÖBB journey planning unavailable.', ['exception' => $exception::class]);
                 $error = 'De reisplanner is tijdelijk niet beschikbaar. Probeer het opnieuw.';
@@ -57,6 +72,40 @@ class OebbJourneyController extends Controller
             'journeys' => $journeys,
             'error' => $error,
             'defaultDateTime' => CarbonImmutable::now('Europe/Vienna')->format('Y-m-d\TH:i'),
+        ], $status)->header('Cache-Control', 'no-store');
+    }
+
+    public function show(string $journey): Response
+    {
+        $selection = Cache::get('oebb:journey:'.$journey);
+        $details = null;
+        $map = ['segments' => [], 'stations' => [], 'incomplete' => false];
+        $status = 200;
+        $error = null;
+
+        if ($selection === null) {
+            $status = 410;
+            $error = 'Deze reislink is verlopen of niet meer beschikbaar. Plan je reis opnieuw.';
+        } else {
+            try {
+                $payload = $this->runClient(['journey', $selection['refresh_token']]);
+                $details = $this->normalizeJourney($payload['journey'] ?? null);
+                $map = $this->buildMap($payload['journey']['legs']);
+            } catch (RuntimeException|JsonException|InvalidArgumentException $exception) {
+                Log::warning('ÖBB journey details unavailable.', ['exception' => $exception::class]);
+                $status = 503;
+                $error = 'De reisdetails zijn tijdelijk niet beschikbaar. Probeer het opnieuw.';
+            }
+        }
+
+        return response()->view('oebb-journey', [
+            'journey' => $details,
+            'map' => $map,
+            'error' => $error,
+            'expired' => $status === 410,
+            'searchUrl' => route('oebb-planner.index', $selection['search'] ?? []),
+            'refreshUrl' => route('oebb-planner.show', ['journey' => $journey]),
+            'updatedAt' => CarbonImmutable::now('Europe/Vienna'),
         ], $status)->header('Cache-Control', 'no-store');
     }
 
@@ -112,7 +161,7 @@ class OebbJourneyController extends Controller
     }
 
     /**
-     * @return array{legs: list<array<string, mixed>>, departure: CarbonImmutable, arrival: CarbonImmutable, duration: int, transfers: int, cancelled: bool}
+     * @return array{legs: list<array<string, mixed>>, summary: string, departure: CarbonImmutable, arrival: CarbonImmutable, duration: int, transfers: int, cancelled: bool}
      */
     private function normalizeJourney(mixed $journey): array
     {
@@ -122,22 +171,38 @@ class OebbJourneyController extends Controller
 
         $legs = [];
 
-        foreach ($journey['legs'] as $leg) {
+        $rawLegs = array_values($journey['legs']);
+
+        foreach ($rawLegs as $index => $leg) {
             if (! is_array($leg) || ! is_string($leg['origin']['name'] ?? null) || ! is_string($leg['destination']['name'] ?? null)) {
                 throw new UnexpectedValueException('ÖBB returned an invalid journey leg.');
+            }
+
+            $walking = ($leg['walking'] ?? false) === true;
+            $transfer = $walking && isset($leg['origin']['id'], $leg['destination']['id'])
+                && $leg['origin']['id'] === $leg['destination']['id'];
+            $departure = $this->parseTime($leg['departure'] ?? $leg['plannedDeparture'] ?? null);
+            $arrival = $this->parseTime($leg['arrival'] ?? $leg['plannedArrival'] ?? null);
+
+            if ($transfer && isset($rawLegs[$index + 1])) {
+                $next = $rawLegs[$index + 1];
+                $arrival = $this->parseTime($next['departure'] ?? $next['plannedDeparture'] ?? null);
             }
 
             $legs[] = [
                 'origin' => $leg['origin']['name'],
                 'destination' => $leg['destination']['name'],
-                'walking' => ($leg['walking'] ?? false) === true,
-                'line' => ($leg['walking'] ?? false) ? 'Lopen' : ($leg['line']['name'] ?? 'OV'),
-                'departure' => $this->parseTime($leg['departure'] ?? $leg['plannedDeparture'] ?? null),
-                'arrival' => $this->parseTime($leg['arrival'] ?? $leg['plannedArrival'] ?? null),
+                'walking' => $walking,
+                'transfer' => $transfer,
+                'line' => $transfer ? 'Overstappen' : ($walking ? 'Lopen' : ($leg['line']['name'] ?? 'OV')),
+                'departure' => $departure,
+                'arrival' => $arrival,
+                'duration' => (int) ceil(($arrival->getTimestamp() - $departure->getTimestamp()) / 60),
+                'distance' => is_numeric($leg['distance'] ?? null) ? (int) $leg['distance'] : null,
                 'planned_departure' => isset($leg['plannedDeparture']) ? $this->parseTime($leg['plannedDeparture']) : null,
                 'planned_arrival' => isset($leg['plannedArrival']) ? $this->parseTime($leg['plannedArrival']) : null,
-                'realtime_departure' => isset($leg['departure'], $leg['departureDelay']),
-                'realtime_arrival' => isset($leg['arrival'], $leg['arrivalDelay']),
+                'realtime_departure' => ! ($leg['cancelled'] ?? false) && isset($leg['departure'], $leg['departureDelay']),
+                'realtime_arrival' => ! ($leg['cancelled'] ?? false) && isset($leg['arrival'], $leg['arrivalDelay']),
                 'departure_platform' => $leg['departurePlatform'] ?? $leg['plannedDeparturePlatform'] ?? null,
                 'arrival_platform' => $leg['arrivalPlatform'] ?? $leg['plannedArrivalPlatform'] ?? null,
                 'cancelled' => ($leg['cancelled'] ?? false) === true,
@@ -149,12 +214,104 @@ class OebbJourneyController extends Controller
 
         return [
             'legs' => $legs,
+            'summary' => implode(' → ', array_column(array_filter($legs, fn (array $leg): bool => ! $leg['transfer']), 'line')),
             'departure' => $departure,
             'arrival' => $arrival,
             'duration' => (int) ceil(($arrival->getTimestamp() - $departure->getTimestamp()) / 60),
             'transfers' => max(0, count(array_filter($legs, fn (array $leg): bool => ! $leg['walking'])) - 1),
             'cancelled' => in_array(true, array_column($legs, 'cancelled'), true),
         ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $legs
+     * @return array{segments: list<array{label: string, walking: bool, approximate: bool, coordinates: list<array{float, float}>}>, stations: list<array{name: string, coordinates: array{float, float}, transfer: bool}>, incomplete: bool}
+     */
+    private function buildMap(array $legs): array
+    {
+        $segments = [];
+        $stations = [];
+        $incomplete = false;
+
+        foreach ($legs as $leg) {
+            $transfer = ($leg['walking'] ?? false) && isset($leg['origin']['id'], $leg['destination']['id'])
+                && $leg['origin']['id'] === $leg['destination']['id'];
+            $places = [$leg['origin']];
+
+            foreach ($leg['stopovers'] ?? [] as $stopover) {
+                if (is_array($stopover['stop'] ?? null) && is_string($stopover['stop']['name'] ?? null)) {
+                    $places[] = $stopover['stop'];
+                }
+            }
+
+            $places[] = $leg['destination'];
+            $stationPoints = [];
+
+            foreach ($places as $station) {
+                $coordinates = $this->coordinates($station['location']['longitude'] ?? null, $station['location']['latitude'] ?? null);
+
+                if ($coordinates !== null) {
+                    $key = $station['id'] ?? implode(',', $coordinates);
+                    $stations[$key] = [
+                        'name' => $station['name'], 'coordinates' => $coordinates,
+                        'transfer' => $transfer || ($stations[$key]['transfer'] ?? false),
+                    ];
+                    if ($coordinates !== end($stationPoints)) {
+                        $stationPoints[] = $coordinates;
+                    }
+                }
+            }
+
+            if ($transfer) {
+                continue;
+            }
+
+            $points = [];
+
+            foreach ($leg['polyline']['features'] ?? [] as $feature) {
+                $point = $feature['geometry']['coordinates'] ?? [];
+                $coordinates = ($feature['geometry']['type'] ?? null) === 'Point'
+                    ? $this->coordinates($point[0] ?? null, $point[1] ?? null) : null;
+
+                if ($coordinates !== null) {
+                    $points[] = $coordinates;
+                }
+            }
+
+            $approximate = count($points) <= 2;
+
+            if ($approximate) {
+                $incomplete = true;
+                $points = count($stationPoints) >= 2 ? $stationPoints : $points;
+            }
+
+            if (count($points) >= 2) {
+                $segments[] = [
+                    'label' => ($leg['walking'] ?? false) ? 'Lopen' : ($leg['line']['name'] ?? 'OV'),
+                    'walking' => ($leg['walking'] ?? false) === true,
+                    'approximate' => $approximate,
+                    'coordinates' => $points,
+                ];
+            } else {
+                $incomplete = true;
+            }
+        }
+
+        return ['segments' => $segments, 'stations' => array_values($stations), 'incomplete' => $incomplete];
+    }
+
+    /**
+     * @return array{float, float}|null
+     */
+    private function coordinates(mixed $longitude, mixed $latitude): ?array
+    {
+        if (! is_numeric($longitude) || ! is_numeric($latitude)
+            || ! is_finite((float) $longitude) || ! is_finite((float) $latitude)
+            || abs((float) $longitude) > 180 || abs((float) $latitude) > 90) {
+            return null;
+        }
+
+        return [(float) $latitude, (float) $longitude];
     }
 
     private function parseTime(mixed $value): CarbonImmutable

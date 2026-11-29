@@ -42,6 +42,7 @@ return [
 
     'oebb' => [
         'node_binary' => env('OEBB_NODE_BINARY', 'node'),
+        'map_tile_url' => env('OEBB_MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     ],
 
     'discord' => [

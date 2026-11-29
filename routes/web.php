@@ -38,6 +38,10 @@ Route::get('/reisplanner', [OebbJourneyController::class, 'index'])
 Route::get('/reisplanner/stations', [OebbJourneyController::class, 'locations'])
     ->middleware('throttle:60,1')->name('oebb-planner.locations');
 
+Route::get('/reisplanner/reis/{journey}', [OebbJourneyController::class, 'show'])
+    ->where('journey', '[a-zA-Z0-9]{16}')
+    ->middleware('throttle:30,1')->name('oebb-planner.show');
+
 Route::get('/haltes/zoeken', StopSearchController::class)
     ->name('stops.search');
 

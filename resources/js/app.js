@@ -6,6 +6,12 @@ import './departure-board';
 import './oebb-trains';
 import './oebb-planner';
 
+if (document.querySelector('[data-journey-map]')) {
+    import('./oebb-journey-map').catch(() => {
+        document.querySelector('[data-map-status]').textContent = 'De kaart kan niet worden geladen. Bekijk de reisdelen hieronder.';
+    });
+}
+
 document.querySelectorAll('#main-navigation .nav-link').forEach((link) => {
     link.addEventListener('click', () => {
         const navigation = document.getElementById('main-navigation');

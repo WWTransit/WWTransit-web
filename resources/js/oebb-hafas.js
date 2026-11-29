@@ -1,4 +1,5 @@
 import createOebbHafas from 'oebb-hafas';
+import { enrichJourneyGeometry } from './oebb-journey-geometry.js';
 
 const [operation, identifier, argument, dateTime] = process.argv.slice(2);
 const timeout = setTimeout(() => {
@@ -8,6 +9,12 @@ const timeout = setTimeout(() => {
 
 try {
     const hafas = createOebbHafas('WWTransit (+https://wwtransit.app)');
+    const transformRequest = hafas.profile.transformReq;
+    hafas.profile.transformReq = (context, request) => {
+        const transformed = transformRequest(context, request);
+
+        return context.opt.signal ? { ...transformed, signal: context.opt.signal } : transformed;
+    };
     let result;
 
     if (operation === 'search') {
@@ -80,6 +87,13 @@ try {
 
             result = { journeys: [] };
         }
+    } else if (operation === 'journey') {
+        if (!identifier || identifier.length > 20000) {
+            throw new Error('Gebruik: journey <refresh-token>.');
+        }
+
+        const journey = await hafas.refreshJourney(identifier, { stopovers: true, polylines: true, remarks: true });
+        result = { journey: await enrichJourneyGeometry(hafas, journey) };
     } else if (operation === 'trip') {
         if (!identifier || identifier.length > 2048 || !argument || argument.length > 200) {
             throw new Error('Gebruik: trip <rit-id> <treinnaam uit zoekresultaat>.');
@@ -87,7 +101,7 @@ try {
 
         result = { trip: await hafas.trip(identifier, argument, { stopovers: true, remarks: true }) };
     } else {
-        throw new Error('Kies search, trip, locations of journeys als eerste argument.');
+        throw new Error('Kies search, trip, locations, journeys of journey als eerste argument.');
     }
 
     console.log(JSON.stringify(result));

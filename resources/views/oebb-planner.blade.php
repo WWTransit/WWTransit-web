@@ -45,32 +45,16 @@
                         <article class="border rounded p-3 p-md-4 mb-3 bg-white">
                             <h3 class="h5">{{ $journey['departure']->format('H:i') }} → {{ $journey['arrival']->format('H:i') }}</h3>
                             <p>{{ $journey['departure']->format('d-m-Y') }}@if (! $journey['departure']->isSameDay($journey['arrival'])) → {{ $journey['arrival']->format('d-m-Y') }}@endif · {{ intdiv($journey['duration'], 60) }} uur {{ $journey['duration'] % 60 }} min · {{ $journey['transfers'] === 0 ? 'Rechtstreeks' : $journey['transfers'].' '.($journey['transfers'] === 1 ? 'overstap' : 'overstappen') }}</p>
-                            <p>{{ implode(' → ', array_column($journey['legs'], 'line')) }}</p>
+                            <p>{{ $journey['summary'] }}</p>
+                            @if ($journey['reference'])
+                                <a class="btn btn-brand mb-3" href="{{ route('oebb-planner.show', ['journey' => $journey['reference']]) }}">Bekijk reis en kaart</a>
+                            @endif
                             @if ($journey['cancelled'])
                                 <p class="alert alert-danger">Een of meer reisdelen zijn uitgevallen.</p>
                             @endif
                             <details>
                                 <summary class="text-link">Toon reisdelen en overstapstations</summary>
-                                <ol class="list-unstyled mt-3 mb-0">
-                                    @foreach ($journey['legs'] as $leg)
-                                        <li class="border-top py-3">
-                                            <strong>{{ $leg['line'] }}: {{ $leg['origin'] }} → {{ $leg['destination'] }}</strong>
-                                            @if ($leg['cancelled'])<span class="badge text-bg-danger">Uitgevallen</span>@endif
-                                            <div>
-                                                Vertrek <time datetime="{{ $leg['departure']->toIso8601String() }}">{{ $leg['departure']->format('H:i') }}</time>
-                                                @if ($leg['planned_departure'] && ! $leg['planned_departure']->eq($leg['departure']))<span class="text-muted">(gepland {{ $leg['planned_departure']->format('H:i') }})</span>@endif
-                                                @if (! $leg['walking'])<small>· {{ $leg['realtime_departure'] ? 'Actueel' : 'Gepland' }}</small>@endif
-                                                @if ($leg['departure_platform']) · Perron {{ $leg['departure_platform'] }}@endif
-                                            </div>
-                                            <div>
-                                                Aankomst <time datetime="{{ $leg['arrival']->toIso8601String() }}">{{ $leg['arrival']->format('H:i') }}</time>
-                                                @if ($leg['planned_arrival'] && ! $leg['planned_arrival']->eq($leg['arrival']))<span class="text-muted">(gepland {{ $leg['planned_arrival']->format('H:i') }})</span>@endif
-                                                @if (! $leg['walking'])<small>· {{ $leg['realtime_arrival'] ? 'Actueel' : 'Gepland' }}</small>@endif
-                                                @if ($leg['arrival_platform']) · Perron {{ $leg['arrival_platform'] }}@endif
-                                            </div>
-                                        </li>
-                                    @endforeach
-                                </ol>
+                                <x-oebb-journey-legs :legs="$journey['legs']" />
                             </details>
                         </article>
                     @empty

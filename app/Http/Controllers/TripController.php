@@ -39,7 +39,7 @@ class TripController extends Controller
                 ->get(rtrim(config('services.transitous.base_url'), '/').'/trip', [
                     'tripId' => $validated['tripId'],
                     'language' => 'nl',
-                    'detailedLegs' => 'false',
+                    'detailedLegs' => 'true',
                     'joinInterlinedLegs' => 'true',
                 ]);
 
@@ -72,7 +72,11 @@ class TripController extends Controller
     }
 
     /**
-     * @return array{line: string, destination: string, date: ?CarbonImmutable, cancelled: bool, stops: list<array{name: string, cancelled: bool, track: ?string, scheduled_track: ?string, arrival: ?array, departure: ?array}>}
+     * @return array{
+     *     line: string, destination: string, date: ?CarbonImmutable, cancelled: bool,
+     *     stops: list<array{name: string, coordinates: ?array, cancelled: bool, track: ?string, scheduled_track: ?string, arrival: ?array, departure: ?array}>,
+     *     map: array{geometry: ?array, stops: list<array{name: string, coordinates: ?array}>}
+     * }
      */
     private function normalizeLeg(mixed $leg, string $timezone): array
     {
@@ -92,6 +96,9 @@ class TripController extends Controller
 
             return [
                 'name' => $place['name'],
+                'coordinates' => is_numeric($place['lat'] ?? null) && is_numeric($place['lon'] ?? null)
+                    ? [(float) $place['lat'], (float) $place['lon']]
+                    : null,
                 'cancelled' => $stopCancelled,
                 'track' => is_string($place['track'] ?? null) ? $place['track'] : ($place['scheduledTrack'] ?? null),
                 'scheduled_track' => $place['scheduledTrack'] ?? null,
@@ -119,6 +126,13 @@ class TripController extends Controller
             'date' => $date,
             'cancelled' => $cancelled,
             'stops' => $stops,
+            'map' => [
+                'geometry' => is_array($leg['legGeometry'] ?? null) ? $leg['legGeometry'] : null,
+                'stops' => array_map(fn (array $stop): array => [
+                    'name' => $stop['name'],
+                    'coordinates' => $stop['coordinates'],
+                ], $stops),
+            ],
         ];
     }
 

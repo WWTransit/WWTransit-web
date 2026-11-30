@@ -15,6 +15,7 @@ return [
     */
 
     'transitous' => [
+        'map_tile_url' => env('TRANSITOUS_MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'base_url' => env('TRANSITOUS_BASE_URL', 'https://api.transitous.org/api/v6'),
         'geocode_url' => env('TRANSITOUS_GEOCODE_URL', 'https://api.transitous.org/api/v1/geocode'),
         'user_agent' => env('TRANSITOUS_USER_AGENT', 'WWTransit/0.1 (+https://wwtransit.app)'),

@@ -38,6 +38,36 @@
                             @if ($leg['cancelled'])
                                 <p class="alert alert-danger" role="alert">Deze rit is uitgevallen.</p>
                             @endif
+                            @php($mapId = 'trip-map-'.$loop->index)
+                            <div class="mb-4" data-trip-map="{{ json_encode($leg['map'], JSON_THROW_ON_ERROR) }}" data-tile-url="{{ config('services.transitous.map_tile_url') }}">
+                                <form data-route-form>
+                                    <fieldset class="row gy-3 align-items-end mb-3" data-route-controls disabled>
+                                        <legend class="h5">Traject op de kaart</legend>
+                                        <div class="col-sm-6 col-md-4">
+                                            <label class="form-label" for="{{ $mapId }}-origin">Van halte</label>
+                                            <select class="form-select" id="{{ $mapId }}-origin" data-route-origin>
+                                                @foreach ($leg['stops'] as $index => $stop)
+                                                    <option value="{{ $index }}">{{ $stop['name'] }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-6 col-md-4">
+                                            <label class="form-label" for="{{ $mapId }}-destination">Naar halte</label>
+                                            <select class="form-select" id="{{ $mapId }}-destination" data-route-destination>
+                                                @foreach ($leg['stops'] as $index => $stop)
+                                                    <option value="{{ $index }}" @selected($loop->last)>{{ $stop['name'] }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-md-auto">
+                                            <button class="btn btn-outline-brand" type="submit">Toon traject</button>
+                                        </div>
+                                    </fieldset>
+                                </form>
+                                <div id="{{ $mapId }}" class="journey-map rounded border" data-map-canvas role="region" aria-label="Routekaart van {{ $leg['line'] }}"></div>
+                                <p class="form-text mt-2" data-map-status role="status" aria-live="polite">De kaart wordt geladen.</p>
+                                <noscript><p>Schakel JavaScript in om de kaart te gebruiken. De haltes en tijden staan hieronder.</p></noscript>
+                            </div>
                             <div class="departure-table-wrap">
                                 <table class="table departure-table trip-table align-middle mb-0">
                                     <caption class="visually-hidden">Haltes in rijvolgorde. Per halte aankomst boven vertrek, met de geplande tijd links en de actuele tijd rechts.</caption>

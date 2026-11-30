@@ -12,6 +12,14 @@ if (document.querySelector('[data-journey-map]')) {
     });
 }
 
+if (document.querySelector('[data-trip-map]')) {
+    import('./trip-map').catch(() => {
+        document.querySelectorAll('[data-trip-map] [data-map-status]').forEach((status) => {
+            status.textContent = 'De kaart kan niet worden geladen. De haltes en tijden blijven hieronder beschikbaar.';
+        });
+    });
+}
+
 document.querySelectorAll('#main-navigation .nav-link').forEach((link) => {
     link.addEventListener('click', () => {
         const navigation = document.getElementById('main-navigation');

@@ -10,6 +10,51 @@ use Tests\TestCase;
 
 class TripDetailsTest extends TestCase
 {
+    public function test_trip_supplies_route_geometry_and_stops_to_the_map_and_selectors(): void
+    {
+        Http::preventStrayRequests();
+        $leg = $this->leg();
+        $leg['from'] += ['lat' => 51.8, 'lon' => 4.6];
+        $leg['intermediateStops'][0] += ['lat' => 51.9, 'lon' => 4.5];
+        $leg['to'] += ['lat' => 52.0, 'lon' => 4.3];
+        $leg['legGeometry'] = ['points' => 'example-polyline', 'precision' => 6, 'length' => 3];
+        Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$leg]])]);
+
+        $response = $this->get(route('trips.show', ['tripId' => 'test-trip']));
+
+        $response->assertOk()->assertSeeText('Van halte')->assertSeeText('Naar halte')->assertSeeText('Toon traject')
+            ->assertSee('data-trip-map=', false)->assertSee('data-route-controls disabled', false);
+        $this->assertSame([
+            'geometry' => ['points' => 'example-polyline', 'precision' => 6, 'length' => 3],
+            'stops' => [
+                ['name' => 'Beginhalte', 'coordinates' => [51.8, 4.6]],
+                ['name' => 'Tussenhalte', 'coordinates' => [51.9, 4.5]],
+                ['name' => 'Eindhalte', 'coordinates' => [52.0, 4.3]],
+            ],
+        ], $response->viewData('legs')[0]['map']);
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $options = $xpath->query('//select[@data-route-destination]/option');
+        $this->assertSame(['0', '1', '2'], array_map(fn (\DOMElement $option): string => $option->getAttribute('value'), iterator_to_array($options)));
+        $this->assertTrue($options->item(2)->hasAttribute('selected'));
+        Http::assertSent(fn (Request $request): bool => $request['detailedLegs'] === 'true');
+    }
+
+    public function test_trip_details_remain_available_when_geometry_and_stop_coordinates_are_missing(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/trip*' => Http::response(['legs' => [$this->leg()]])]);
+
+        $response = $this->get(route('trips.show', ['tripId' => 'test-trip']));
+
+        $response->assertOk()->assertSeeText('Beginhalte')->assertSeeText('Tussenhalte')->assertSeeText('Eindhalte');
+        $map = $response->viewData('legs')[0]['map'];
+        $this->assertNull($map['geometry']);
+        $this->assertSame([null, null, null], array_column($map['stops'], 'coordinates'));
+        Http::assertSentCount(1);
+    }
+
     public function test_selected_board_date_time_is_preserved_in_the_return_and_refresh_links(): void
     {
         Http::preventStrayRequests();
@@ -64,7 +109,7 @@ class TripDetailsTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://api.transitous.org/api/v6/trip?')
             && $request['tripId'] === 'trip/with+special?characters'
             && $request['language'] === 'nl'
-            && $request['detailedLegs'] === 'false'
+            && $request['detailedLegs'] === 'true'
             && $request->hasHeader('User-Agent', config('services.transitous.user_agent')));
     }
 

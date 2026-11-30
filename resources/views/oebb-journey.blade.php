@@ -39,7 +39,7 @@
                         <p class="alert alert-info">Voor deze reis zijn geen kaartcoördinaten beschikbaar.</p>
                     @endif
                     <h2 class="h4">Reisdelen en overstappen</h2>
-                    <x-oebb-journey-legs :legs="$journey['legs']" />
+                    <x-oebb-journey-timeline :legs="$journey['legs']" />
                     <p class="departure-count">Opgevraagd om {{ $updatedAt->format('d-m-Y H:i:s') }} · Tijden in Europe/Vienna. Actuele informatie is niet voor elke verbinding beschikbaar.</p>
                 @endif
                 <p class="departure-source">Reisgegevens: <a href="https://fahrplan.oebb.at/">ÖBB</a>.</p>

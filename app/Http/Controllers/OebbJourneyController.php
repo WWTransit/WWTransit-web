@@ -89,7 +89,7 @@ class OebbJourneyController extends Controller
         } else {
             try {
                 $payload = $this->runClient(['journey', $selection['refresh_token']]);
-                $details = $this->normalizeJourney($payload['journey'] ?? null);
+                $details = $this->normalizeJourney($payload['journey'] ?? null, includeStops: true);
                 $map = $this->buildMap($payload['journey']['legs']);
             } catch (RuntimeException|JsonException|InvalidArgumentException $exception) {
                 Log::warning('ÖBB journey details unavailable.', ['exception' => $exception::class]);
@@ -163,7 +163,7 @@ class OebbJourneyController extends Controller
     /**
      * @return array{legs: list<array<string, mixed>>, summary: string, departure: CarbonImmutable, arrival: CarbonImmutable, duration: int, transfers: int, cancelled: bool}
      */
-    private function normalizeJourney(mixed $journey): array
+    private function normalizeJourney(mixed $journey, bool $includeStops = false): array
     {
         if (! is_array($journey) || ! is_array($journey['legs'] ?? null) || $journey['legs'] === []) {
             throw new UnexpectedValueException('ÖBB returned an invalid journey.');
@@ -206,6 +206,7 @@ class OebbJourneyController extends Controller
                 'departure_platform' => $leg['departurePlatform'] ?? $leg['plannedDeparturePlatform'] ?? null,
                 'arrival_platform' => $leg['arrivalPlatform'] ?? $leg['plannedArrivalPlatform'] ?? null,
                 'cancelled' => ($leg['cancelled'] ?? false) === true,
+                'stops' => $includeStops && ! $walking ? $this->normalizeStops($leg) : null,
             ];
         }
 
@@ -220,6 +221,101 @@ class OebbJourneyController extends Controller
             'duration' => (int) ceil(($arrival->getTimestamp() - $departure->getTimestamp()) / 60),
             'transfers' => max(0, count(array_filter($legs, fn (array $leg): bool => ! $leg['walking'])) - 1),
             'cancelled' => in_array(true, array_column($legs, 'cancelled'), true),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $leg
+     * @return list<array{name: string, cancelled: bool, arrival: ?array, departure: ?array, arrival_platform: ?string, departure_platform: ?string, planned_arrival_platform: ?string, planned_departure_platform: ?string}>|null
+     */
+    private function normalizeStops(array $leg): ?array
+    {
+        if (! is_array($leg['stopovers'] ?? null)) {
+            return null;
+        }
+
+        $start = $this->parseTime($leg['plannedDeparture'] ?? $leg['departure'] ?? null);
+        $end = $this->parseTime($leg['plannedArrival'] ?? $leg['arrival'] ?? null);
+        $stops = [];
+
+        foreach ($leg['stopovers'] as $stop) {
+            if (! is_array($stop) || ! is_string($stop['stop']['name'] ?? null)) {
+                throw new UnexpectedValueException('ÖBB returned an invalid intermediate stop.');
+            }
+
+            foreach (['origin', 'destination'] as $endpoint) {
+                $sameId = isset($stop['stop']['id'], $leg[$endpoint]['id'])
+                    && $stop['stop']['id'] === $leg[$endpoint]['id'];
+                $sameName = ! isset($stop['stop']['id'], $leg[$endpoint]['id'])
+                    && $stop['stop']['name'] === $leg[$endpoint]['name'];
+
+                if ($sameId || $sameName) {
+                    continue 2;
+                }
+            }
+
+            $planned = $stop['plannedDeparture'] ?? $stop['plannedArrival'] ?? null;
+
+            if ($planned !== null) {
+                $time = $this->parseTime($planned);
+
+                if ($time->lt($start) || $time->gt($end)) {
+                    continue;
+                }
+            }
+
+            $cancelled = ($leg['cancelled'] ?? false) || ($stop['cancelled'] ?? false);
+            $stops[] = [
+                'name' => $stop['stop']['name'],
+                'cancelled' => $cancelled,
+                'arrival' => $this->normalizeStopTime($stop, 'arrival', $cancelled),
+                'departure' => $this->normalizeStopTime($stop, 'departure', $cancelled),
+                'arrival_platform' => $stop['arrivalPlatform'] ?? $stop['plannedArrivalPlatform'] ?? null,
+                'departure_platform' => $stop['departurePlatform'] ?? $stop['plannedDeparturePlatform'] ?? null,
+                'planned_arrival_platform' => $stop['plannedArrivalPlatform'] ?? null,
+                'planned_departure_platform' => $stop['plannedDeparturePlatform'] ?? null,
+            ];
+        }
+
+        return $stops;
+    }
+
+    /**
+     * @param  array<string, mixed>  $stop
+     * @return array{scheduled: CarbonImmutable, expected: CarbonImmutable, status: string, status_class: string}|null
+     */
+    private function normalizeStopTime(array $stop, string $event, bool $cancelled): ?array
+    {
+        $planned = $stop['planned'.ucfirst($event)] ?? null;
+
+        if ($planned === null) {
+            return null;
+        }
+
+        $scheduled = $this->parseTime($planned);
+        $realtime = ! $cancelled && is_string($stop[$event] ?? null)
+            && trim($stop[$event]) !== '' && is_numeric($stop[$event.'Delay'] ?? null);
+        $expected = $realtime ? $this->parseTime($stop[$event]) : $scheduled;
+        $delay = $expected->getTimestamp() - $scheduled->getTimestamp();
+        $statusClass = match (true) {
+            $cancelled => 'cancelled',
+            ! $realtime => 'scheduled',
+            $delay > 0 => 'delayed',
+            $delay < 0 => 'early',
+            default => 'live',
+        };
+
+        return [
+            'scheduled' => $scheduled,
+            'expected' => $expected,
+            'status_class' => $statusClass,
+            'status' => match ($statusClass) {
+                'cancelled' => 'Uitgevallen',
+                'scheduled' => 'Geen actuele tijd beschikbaar',
+                'delayed' => '+'.(int) ceil($delay / 60).' min',
+                'early' => '−'.(int) ceil(abs($delay) / 60).' min',
+                default => 'Op tijd',
+            },
         ];
     }
 

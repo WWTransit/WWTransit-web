@@ -45,17 +45,13 @@
                         <article class="border rounded p-3 p-md-4 mb-3 bg-white">
                             <h3 class="h5">{{ $journey['departure']->format('H:i') }} → {{ $journey['arrival']->format('H:i') }}</h3>
                             <p>{{ $journey['departure']->format('d-m-Y') }}@if (! $journey['departure']->isSameDay($journey['arrival'])) → {{ $journey['arrival']->format('d-m-Y') }}@endif · {{ intdiv($journey['duration'], 60) }} uur {{ $journey['duration'] % 60 }} min · {{ $journey['transfers'] === 0 ? 'Rechtstreeks' : $journey['transfers'].' '.($journey['transfers'] === 1 ? 'overstap' : 'overstappen') }}</p>
-                            <p>{{ $journey['summary'] }}</p>
-                            @if ($journey['reference'])
-                                <a class="btn btn-brand mb-3" href="{{ route('oebb-planner.show', ['journey' => $journey['reference']]) }}">Bekijk reis en kaart</a>
-                            @endif
                             @if ($journey['cancelled'])
                                 <p class="alert alert-danger">Een of meer reisdelen zijn uitgevallen.</p>
                             @endif
-                            <details>
-                                <summary class="text-link">Toon reisdelen en overstapstations</summary>
-                                <x-oebb-journey-legs :legs="$journey['legs']" />
-                            </details>
+                            <x-oebb-journey-timeline :legs="$journey['legs']" :show-stops="false" />
+                            @if ($journey['reference'])
+                                <a class="btn btn-brand mt-3" href="{{ route('oebb-planner.show', ['journey' => $journey['reference']]) }}">Bekijk reis en kaart</a>
+                            @endif
                         </article>
                     @empty
                         <p role="status">Geen reizen gevonden. Probeer andere stations of een ander vertrekmoment.</p>

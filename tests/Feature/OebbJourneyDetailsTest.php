@@ -23,8 +23,9 @@ class OebbJourneyDetailsTest extends TestCase
         $url = route('oebb-planner.show', ['journey' => $reference]);
 
         $results->assertOk()->assertSee('href="'.e($url).'"', false)
-            ->assertSeeText('IC 1 → IC 2 → Lopen')->assertSeeText('Overstappen in Station B')
-            ->assertSeeText('15 min overstaptijd')->assertDontSee('test-refresh-token', false);
+            ->assertSeeText('IC 1')->assertSeeText('IC 2')->assertSeeText('Lopen')->assertSeeText('Overstappen in Station B')
+            ->assertSeeText('15 min overstaptijd')->assertDontSee('test-refresh-token', false)
+            ->assertDontSeeText('Tussenstations tonen');
         $this->assertMatchesRegularExpression('/^[a-zA-Z0-9]{16}$/', $reference);
 
         $details = $this->get($url);
@@ -115,6 +116,86 @@ class OebbJourneyDetailsTest extends TestCase
     public static function unavailableJourneys(): array
     {
         return ['failed process' => ['', 1], 'invalid json' => ['invalid', 0], 'missing journey' => ['{}', 0]];
+    }
+
+    public function test_intermediate_stations_show_arrival_departure_realtime_platforms_and_cancellations_within_the_selected_leg(): void
+    {
+        $this->cacheSelection();
+        $journey = $this->journey();
+        $leg = $journey['legs'][0];
+        $journey['legs'][0]['stopovers'] = [
+            ['stop' => ['id' => 'before', 'name' => 'Buiten het reisdeel voor vertrek'], 'plannedDeparture' => '2026-11-29T09:50:00+01:00'],
+            ['stop' => $leg['origin'], 'plannedDeparture' => $leg['departure']],
+            ['stop' => ['id' => 'middle', 'name' => '<script>Tussenstation</script>'],
+                'plannedArrival' => '2026-11-29T10:20:00+01:00', 'arrival' => '2026-11-29T10:22:00+01:00', 'arrivalDelay' => 120,
+                'plannedDeparture' => '2026-11-29T10:21:00+01:00', 'departure' => '2026-11-29T10:24:00+01:00', 'departureDelay' => 180,
+                'arrivalPlatform' => '5', 'plannedArrivalPlatform' => '3', 'departurePlatform' => '6', 'plannedDeparturePlatform' => '4'],
+            ['stop' => ['id' => 'early', 'name' => 'Eerder vertrek'],
+                'plannedDeparture' => '2026-11-29T10:30:00+01:00', 'departure' => '2026-11-29T10:29:00+01:00', 'departureDelay' => -60],
+            ['stop' => ['id' => 'scheduled', 'name' => 'Alleen gepland'],
+                'plannedDeparture' => '2026-11-29T10:35:00+01:00', 'departure' => '2026-11-29T10:35:00+01:00', 'departureDelay' => null],
+            ['stop' => ['id' => 'cancelled', 'name' => 'Vervallen tussenstation'], 'cancelled' => true,
+                'plannedArrival' => '2026-11-29T10:40:00+01:00', 'arrival' => '2026-11-29T10:45:00+01:00', 'arrivalDelay' => 300],
+            ['stop' => ['id' => 'unknown', 'name' => 'Zonder tijden']],
+            ['stop' => $leg['destination'], 'plannedArrival' => $leg['arrival']],
+            ['stop' => ['id' => 'after', 'name' => 'Buiten het reisdeel na aankomst'], 'plannedDeparture' => '2026-11-29T11:10:00+01:00'],
+        ];
+        Process::preventStrayProcesses();
+        Process::fake(['*oebb-hafas.js*' => json_encode(['journey' => $journey])]);
+
+        $response = $this->get(route('oebb-planner.show', ['journey' => 'abcdefghijklmnop']));
+
+        $response->assertOk()->assertSeeText('Tussenstations tonen')->assertSeeText('10:20')->assertSeeText('10:22')
+            ->assertSeeText('10:21')->assertSeeText('10:24')->assertSeeText('+2 min')->assertSeeText('+3 min')
+            ->assertSeeText('Aank.: 5')->assertSeeText('Vert.: 6')->assertSeeText('Was 3')->assertSeeText('Was 4')
+            ->assertSeeText('Deze halte vervalt')->assertSeeText('Geen tijden beschikbaar')
+            ->assertSee('<script>Tussenstation</script>')->assertDontSee('<script>Tussenstation</script>', false)
+            ->assertDontSeeText('Buiten het reisdeel voor vertrek')->assertDontSeeText('Buiten het reisdeel na aankomst');
+        $stops = $response->viewData('journey')['legs'][0]['stops'];
+        $this->assertCount(5, $stops);
+        $this->assertSame('early', $stops[1]['departure']['status_class']);
+        $this->assertSame('scheduled', $stops[2]['departure']['status_class']);
+        $this->assertSame('cancelled', $stops[3]['arrival']['status_class']);
+        $this->assertSame('10:40', $stops[3]['arrival']['expected']->format('H:i'));
+        $this->assertSame(2, substr_count($response->getContent(), 'Tussenstations tonen'));
+        Process::assertRan(['node', resource_path('js/oebb-hafas.js'), 'journey', 'test-refresh-token']);
+    }
+
+    public function test_empty_and_unavailable_stop_lists_have_distinct_messages(): void
+    {
+        $this->cacheSelection();
+        $journey = $this->journey();
+        $journey['legs'][0]['stopovers'] = [];
+        Process::preventStrayProcesses();
+        Process::fake(['*oebb-hafas.js*' => json_encode(['journey' => $journey])]);
+
+        $response = $this->get(route('oebb-planner.show', ['journey' => 'abcdefghijklmnop']));
+
+        $response->assertOk()->assertSeeText('Dit reisdeel heeft geen tussenstations')
+            ->assertSeeText('ÖBB levert voor dit reisdeel geen tussenhaltes aan.');
+        $this->assertSame([], $response->viewData('journey')['legs'][0]['stops']);
+        $this->assertNull($response->viewData('journey')['legs'][2]['stops']);
+        Process::assertRan(['node', resource_path('js/oebb-hafas.js'), 'journey', 'test-refresh-token']);
+    }
+
+    public function test_cancelled_train_marks_its_intermediate_stations_as_cancelled(): void
+    {
+        $this->cacheSelection();
+        $journey = $this->journey();
+        $journey['legs'][0]['cancelled'] = true;
+        $journey['legs'][0]['stopovers'] = [[
+            'stop' => ['id' => 'middle', 'name' => 'Tussenstation'],
+            'plannedDeparture' => '2026-11-29T10:30:00+01:00',
+            'departure' => '2026-11-29T10:30:00+01:00', 'departureDelay' => 0,
+        ]];
+        Process::preventStrayProcesses();
+        Process::fake(['*oebb-hafas.js*' => json_encode(['journey' => $journey])]);
+
+        $response = $this->get(route('oebb-planner.show', ['journey' => 'abcdefghijklmnop']));
+
+        $response->assertOk()->assertSeeText('Deze halte vervalt');
+        $this->assertSame('cancelled', $response->viewData('journey')['legs'][0]['stops'][0]['departure']['status_class']);
+        Process::assertRan(['node', resource_path('js/oebb-hafas.js'), 'journey', 'test-refresh-token']);
     }
 
     private function cacheSelection(): void

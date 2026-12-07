@@ -22,7 +22,7 @@
                             <div class="position-relative">
                                 <input class="form-control" id="planner-{{ $field }}" name="{{ $field }}Name" value="{{ old($field.'Name', $search[$field.'Name'] ?? '') }}" required maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="planner-{{ $field }}-results" aria-describedby="planner-{{ $field }}-status" placeholder="Typ een stationsnaam">
                                 <input type="hidden" name="{{ $field }}" value="{{ old($field, $search[$field] ?? '') }}">
-                                <ul class="list-group position-absolute w-100 shadow z-3" id="planner-{{ $field }}-results" role="listbox" aria-label="{{ $label }}: stationsuggesties" hidden></ul>
+                                <ul class="stop-search-results" id="planner-{{ $field }}-results" role="listbox" aria-label="{{ $label }}: stationsuggesties" hidden></ul>
                             </div>
                             <small id="planner-{{ $field }}-status" role="status">Typ minimaal 3 tekens en kies een station.</small>
                         </div>

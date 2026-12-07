@@ -270,8 +270,9 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .stop-search-field .form-control:focus { border-color: var(--ww-teal); box-shadow: 0 0 0 3px #1c626612; }
 .stop-search-status { font-size: 11px; line-height: 1.8; color: var(--ww-muted); margin: 9px 0 0; min-height: 20px; }
 .stop-search-results { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px); max-height: 340px; overflow-y: auto; background: white; border: 1px solid var(--ww-line); border-radius: 10px; padding: 6px; margin: 0; list-style: none; box-shadow: 0 12px 32px #153c4717; }
-.stop-search-results a { display: flex; gap: 15px; align-items: center; justify-content: space-between; padding: 13px 12px; border-radius: 6px; color: var(--ww-ink); text-decoration: none; font-size: 13px; line-height: 1.6; }
-.stop-search-results a:hover, .stop-search-results a[aria-selected="true"] { background: #edf3e9; color: var(--ww-teal); }
+.stop-search-results a, .stop-search-results button { display: flex; gap: 15px; align-items: center; justify-content: space-between; padding: 13px 12px; border-radius: 6px; color: var(--ww-ink); text-decoration: none; font-size: 13px; line-height: 1.6; }
+.stop-search-results button { width: 100%; border: 0; background: transparent; text-align: left; }
+.stop-search-results a:hover, .stop-search-results a[aria-selected="true"], .stop-search-results button:hover, .stop-search-results button[aria-selected="true"] { background: #edf3e9; color: var(--ww-teal); }
 .stop-search-results small { color: var(--ww-muted); font-size: 10px; flex-shrink: 0; }
 
 @media (max-width: 991.98px) {

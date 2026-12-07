@@ -1,4 +1,4 @@
-document.querySelectorAll('[data-oebb-planner]').forEach((form) => {
+document.querySelectorAll('[data-oebb-planner], [data-transitous-planner]').forEach((form) => {
     form.querySelectorAll('[data-planner-station]').forEach((field) => {
         const input = field.querySelector('[role="combobox"]');
         const stationId = field.querySelector('input[type="hidden"]');
@@ -55,19 +55,54 @@ document.querySelectorAll('[data-oebb-planner]').forEach((form) => {
                     item.setAttribute('role', 'presentation');
                     const option = document.createElement('button');
                     option.type = 'button';
-                    option.className = 'list-group-item list-group-item-action';
                     option.id = `${input.id}-option-${index}`;
                     option.setAttribute('role', 'option');
                     option.setAttribute('aria-selected', 'false');
                     option.tabIndex = -1;
-                    option.textContent = station.name;
-                    option.addEventListener('click', () => {
+                    const name = document.createElement('span');
+                    name.textContent = station.name;
+                    const country = document.createElement('small');
+                    country.textContent = station.country || 'Halte / station';
+                    option.append(name, country);
+                    option.addEventListener('click', async () => {
                         cancelSearch();
-                        stationId.value = station.id;
+                        closeResults();
+                        stationId.value = '';
                         input.value = station.name;
                         input.setCustomValidity('');
-                        closeResults();
-                        status.textContent = `${station.name} gekozen.`;
+
+                        if (!form.dataset.selectionUrl) {
+                            stationId.value = station.id;
+                            status.textContent = `${station.name} gekozen.`;
+                            return;
+                        }
+
+                        input.disabled = true;
+                        status.textContent = 'Halte opslaan…';
+
+                        try {
+                            const response = await fetch(form.dataset.selectionUrl, {
+                                method: 'POST',
+                                headers: {
+                                    Accept: 'application/json',
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                                },
+                                body: JSON.stringify({ selection: station.selection }),
+                            });
+
+                            if (!response.ok) {
+                                throw new Error('Stop selection failed');
+                            }
+
+                            stationId.value = station.id;
+                            status.textContent = `${station.name} gekozen en opgeslagen.`;
+                        } catch {
+                            input.value = '';
+                            status.textContent = 'Opslaan is niet gelukt. Zoek en kies de halte opnieuw.';
+                        } finally {
+                            input.disabled = false;
+                        }
                     });
                     item.append(option);
                     fragment.append(item);

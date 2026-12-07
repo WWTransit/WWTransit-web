@@ -21,17 +21,22 @@
                         </ul>
                     </li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#over">Over het project</a></li>
-                    @can('access-admin')
-                        <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('admin.*')]) href="{{ route('admin.index') }}" @if(request()->routeIs('admin.*')) aria-current="page" @endif>Beheer</a></li>
-                    @endcan
                 </ul>
                 @auth
-                    <div class="d-flex align-items-center gap-3">
-                        <span>{{ auth()->user()->name }}</span>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button class="btn btn-discord" type="submit">Uitloggen</button>
-                        </form>
+                    <div class="dropdown">
+                        <button class="btn btn-discord dropdown-toggle" id="user-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false">{{ auth()->user()->name }}</button>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="user-menu">
+                            @can('access-admin')
+                                <li><a @class(['dropdown-item', 'active' => request()->routeIs('admin.*')]) href="{{ route('admin.index') }}" @if(request()->routeIs('admin.*')) aria-current="page" @endif>Beheer</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                            @endcan
+                            <li>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button class="dropdown-item" type="submit">Uitloggen</button>
+                                </form>
+                            </li>
+                        </ul>
                     </div>
                 @else
                     <a class="btn btn-discord" href="{{ route('auth.discord.redirect') }}"><x-icon name="user" /> Verbinden met Discord</a>

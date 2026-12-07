@@ -20,11 +20,11 @@
                     <div class="row align-items-center gy-3">
                         <div class="col-md-6 col-lg-5">
                             <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Een nieuwe kijk op onderweg zijn</span>
-                            <h1 id="hero-title">Jouw reis.<br>In één <span>overzicht.</span></h1>
-                            <p class="hero-copy">Van de halte om de hoek tot je volgende bestemming. WWTransit brengt jouw openbaar vervoer samen, zodat jij verder kunt.</p>
+                            <h1 id="hero-title">Bekijk vertrektijden.<br><span>Plan je reis.</span></h1>
+                            <p class="hero-copy">Zoek een halte of station voor de komende vertrekken, of plan een reis tussen twee stations.</p>
                             <div class="hero-actions">
-                                <a class="btn btn-brand" href="#ontdek">Ontdek WWTransit <x-icon name="arrow" /></a>
-                                <a class="text-link" href="#mogelijkheden">Wat kun je straks? <x-icon name="arrow" /></a>
+                                <a class="btn btn-brand" href="{{ route('departures.index') }}">Zoek vertrektijden <x-icon name="arrow" /></a>
+                                <a class="text-link" href="{{ route('oebb-planner.index') }}">Plan een reis <x-icon name="arrow" /></a>
                             </div>
                             <p class="hero-note"><x-icon name="code" /> Open source. Gebouwd voor iedereen die reist.</p>
                         </div>
@@ -57,8 +57,6 @@
                                     <g transform="translate(263 113) rotate(-45)"><rect x="-13" y="-20" width="26" height="40" rx="8" fill="#1c6266" stroke="white" stroke-width="3" /><rect x="-7" y="-13" width="14" height="12" rx="3" fill="#e4f2dc" /><circle cx="-5" cy="10" r="2" fill="white" /><circle cx="5" cy="10" r="2" fill="white" /></g>
                                     <g transform="translate(395 286)"><rect x="-18" y="-12" width="36" height="24" rx="7" fill="#164c71" stroke="white" stroke-width="3" /><path d="M-10-5h7v10h-7Zm13 0h7v10H3Z" fill="#d4eff1" /></g>
                                 </svg>
-                                <div class="map-chip map-chip-top"><span class="chip-icon"><x-icon name="train" /></span><div><strong>Je volgende verbinding</strong><small>Trein, bus, tram of metro</small></div></div>
-                                <div class="map-chip map-chip-bottom"><span class="chip-icon"><x-icon name="pin" /></span><div><strong>Van hier naar overal</strong><small>Je hele reis op één plek</small></div><span class="chip-tag">Op weg <span aria-hidden="true">↗</span></span></div>
                             </div>
                             <div class="mode-strip" aria-label="Vervoermiddelen">
                                 <span><x-icon name="train" /> Trein</span><span><x-icon name="bus" /> Bus</span><span><x-icon name="tram" /> Tram</span><span><x-icon name="metro" /> Metro</span>

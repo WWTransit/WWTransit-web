@@ -14,9 +14,9 @@
                     <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('departures.index')]) href="{{ route('departures.index') }}" @if(request()->routeIs('departures.index')) aria-current="page" @endif>Vertrektijden</a></li>
                     <li class="nav-item"><a @class(['nav-link', 'active' => request()->routeIs('oebb-trains.index')]) href="{{ route('oebb-trains.index') }}" @if(request()->routeIs('oebb-trains.index')) aria-current="page" @endif>Treinen zoeken</a></li>
                     <li class="nav-item dropdown">
-                        <button @class(['nav-link dropdown-toggle', 'active' => request()->routeIs('oebb-planner.*', 'transitous-planner.*')]) id="planner-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false">Reisplanner</button>
+                        <button @class(['nav-link dropdown-toggle', 'active' => request()->routeIs('oebb-planner.*', 'transitous-planner.*', 'planner.results')]) id="planner-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false">Reisplanner</button>
                         <ul class="dropdown-menu" aria-labelledby="planner-menu">
-                            <li><a @class(['dropdown-item', 'active' => request()->routeIs('transitous-planner.*')]) href="{{ route('transitous-planner.index') }}" @if(request()->routeIs('transitous-planner.*')) aria-current="page" @endif>Transitous</a></li>
+                            <li><a @class(['dropdown-item', 'active' => request()->routeIs('transitous-planner.*', 'planner.results')]) href="{{ route('transitous-planner.index') }}" @if(request()->routeIs('transitous-planner.*', 'planner.results')) aria-current="page" @endif>Transitous</a></li>
                             <li><a @class(['dropdown-item', 'active' => request()->routeIs('oebb-planner.*')]) href="{{ route('oebb-planner.index') }}" @if(request()->routeIs('oebb-planner.*')) aria-current="page" @endif>ÖBB</a></li>
                         </ul>
                     </li>

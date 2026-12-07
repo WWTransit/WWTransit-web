@@ -96,6 +96,11 @@ document.querySelectorAll('[data-oebb-planner], [data-transitous-planner]').forE
                             }
 
                             stationId.value = station.id;
+                            if (input.name === 'fromName') {
+                                const timezone = station.tz || 'Europe/Amsterdam';
+                                form.elements.namedItem('tz').value = timezone;
+                                form.querySelector('[data-planner-timezone]').textContent = timezone;
+                            }
                             status.textContent = `${station.name} gekozen en opgeslagen.`;
                         } catch {
                             input.value = '';

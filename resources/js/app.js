@@ -1,4 +1,5 @@
 import Collapse from 'bootstrap/js/dist/collapse';
+import 'bootstrap/js/dist/dropdown';
 import 'bootstrap/js/dist/modal';
 import 'bootstrap/js/dist/tab';
 import './stop-search';
@@ -20,7 +21,7 @@ if (document.querySelector('[data-trip-map]')) {
     });
 }
 
-document.querySelectorAll('#main-navigation .nav-link').forEach((link) => {
+document.querySelectorAll('#main-navigation a.nav-link, #main-navigation a.dropdown-item').forEach((link) => {
     link.addEventListener('click', () => {
         const navigation = document.getElementById('main-navigation');
         const toggle = document.querySelector('.navbar-toggler');

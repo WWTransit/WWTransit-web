@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminStopLinkController;
 use App\Http\Controllers\AdminVehicleController;
 use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DiscordAuthController;
+use App\Http\Controllers\JourneyPlannerController;
 use App\Http\Controllers\OebbJourneyController;
 use App\Http\Controllers\OebbTrainController;
 use App\Http\Controllers\StopIdentifierUpdateController;
@@ -40,7 +41,8 @@ Route::get('/treinen', [OebbTrainController::class, 'index'])
 Route::get('/plan/oebb', [OebbJourneyController::class, 'index'])
     ->middleware('throttle:30,1')->name('oebb-planner.index');
 
-Route::view('/plan', 'transitous-planner')->name('transitous-planner.index');
+Route::get('/plan', [JourneyPlannerController::class, 'transitous'])
+    ->name('transitous-planner.index');
 
 Route::get('/plan/oebb/stations', [OebbJourneyController::class, 'locations'])
     ->middleware('throttle:60,1')->name('oebb-planner.locations');

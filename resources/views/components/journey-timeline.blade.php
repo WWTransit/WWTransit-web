@@ -83,6 +83,11 @@
                             </details>
                         @endif
                     @endforeach
+                    @if (! $leg['walking'] && ! $leg['transfer'])
+                        <div class="journey-leg-actions">
+                            <button class="btn btn-outline-brand" type="button" disabled>Toevoegen aan mijn ritten</button>
+                        </div>
+                    @endif
                 </div>
             </li>
         @endif

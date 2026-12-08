@@ -40,6 +40,7 @@
                     @endif
                     <h2 class="h4">Reisdelen en overstappen</h2>
                     <x-journey-timeline :legs="$journey['legs']" />
+                    <button class="btn btn-outline-brand mt-3" type="button" disabled>Toevoegen aan mijn ritten</button>
                     <p class="departure-count">Opgevraagd om {{ $updatedAt->format('d-m-Y H:i:s') }} · Tijden in Europe/Vienna. Actuele informatie is niet voor elke verbinding beschikbaar.</p>
                 @endif
                 <p class="departure-source">Reisgegevens: <a href="https://fahrplan.oebb.at/">ÖBB</a>.</p>

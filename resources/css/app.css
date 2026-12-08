@@ -195,7 +195,8 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .trip-time-cancelled { text-decoration: line-through; }
 .trip-time-unavailable { color: var(--ww-muted); }
 .journey-results[data-ready] { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 24px; align-items: start; }
-.journey-options { display: grid; gap: 10px; }
+.journey-options { min-width: 0; }
+.journey-option-list { display: grid; gap: 10px; margin-top: 20px; }
 .journey-option { display: grid; gap: 6px; padding: 18px; border: 1px solid var(--ww-line); border-radius: 12px; background: white; color: var(--ww-ink); text-decoration: none; }
 .journey-option strong { font-size: 21px; }
 .journey-option span, .journey-option small { font-size: 12px; }
@@ -213,6 +214,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 }
 .journey-timeline { display: grid; gap: 8px; padding: 0; margin: 20px 0 0; list-style: none; }
 .journey-leg-card { min-width: 0; border: 1px solid var(--ww-line); border-radius: 12px; background: white; overflow: hidden; }
+.journey-leg-actions { display: flex; justify-content: flex-end; padding-top: 12px; }
 .journey-leg-info { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin: 0 0 8px 150px; font-size: 12px; }
 .journey-service { display: inline-flex; align-items: center; gap: 5px; color: var(--ww-teal); font-size: 12px; font-weight: 700; }
 .journey-service .icon { width: 15px; height: 15px; }

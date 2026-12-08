@@ -172,7 +172,7 @@ class OebbJourneyDetailsTest extends TestCase
         $response = $this->get(route('oebb-planner.show', ['journey' => 'abcdefghijklmnop']));
 
         $response->assertOk()->assertSeeText('Dit reisdeel heeft geen tussenstations')
-            ->assertSeeText('ÖBB levert voor dit reisdeel geen tussenhaltes aan.');
+            ->assertSeeText('Voor dit reisdeel zijn geen tussenhaltes aangeleverd.');
         $this->assertSame([], $response->viewData('journey')['legs'][0]['stops']);
         $this->assertNull($response->viewData('journey')['legs'][2]['stops']);
         Process::assertRan(['node', resource_path('js/oebb-hafas.js'), 'journey', 'test-refresh-token']);

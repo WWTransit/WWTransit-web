@@ -48,7 +48,7 @@
                             @if ($journey['cancelled'])
                                 <p class="alert alert-danger">Een of meer reisdelen zijn uitgevallen.</p>
                             @endif
-                            <x-oebb-journey-timeline :legs="$journey['legs']" :show-stops="false" />
+                            <x-journey-timeline :legs="$journey['legs']" :show-stops="false" />
                             @if ($journey['reference'])
                                 <a class="btn btn-brand mt-3" href="{{ route('oebb-planner.show', ['journey' => $journey['reference']]) }}">Bekijk reis en kaart</a>
                             @endif

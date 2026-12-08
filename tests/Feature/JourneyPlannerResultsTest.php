@@ -57,7 +57,7 @@ class JourneyPlannerResultsTest extends TestCase
         $journey['transfers'] = 1;
         $journey['legs'][] = [
             'from' => ['name' => 'Eindhalte'], 'to' => ['name' => 'Andere halte'],
-            'mode' => 'WALK', 'startTime' => '2026-12-07T12:20:00Z', 'endTime' => '2026-12-07T12:25:00Z',
+            'mode' => 'WALK', 'distance' => 420, 'startTime' => '2026-12-07T12:20:00Z', 'endTime' => '2026-12-07T12:25:00Z',
         ];
         $journey['legs'][] = [
             'from' => ['name' => 'Andere halte'], 'to' => ['name' => '<script>Eindstation</script>'],
@@ -70,8 +70,65 @@ class JourneyPlannerResultsTest extends TestCase
             ->assertSeeText('13:30')->assertSeeText('01:00')->assertSeeText('12 uur 30 min')
             ->assertSeeText('07-12-2026')->assertSeeText('08-12-2026')->assertSeeText('1 overstap')
             ->assertSeeText('Lopen')->assertSeeText('Uitgevallen')->assertSeeText('Europe/Amsterdam')
+            ->assertSeeText('5 min lopen')->assertSeeText('420 meter')
+            ->assertSee('class="journey-timeline"', false)
+            ->assertSee('journey-leg-cancelled', false)
             ->assertSee('<script>Eindstation</script>')->assertDontSee('<script>Eindstation</script>', false)
             ->assertHeader('Cache-Control', 'no-store, private');
+        Http::assertSentCount(1);
+    }
+
+    #[DataProvider('departureInformation')]
+    public function test_timeline_only_marks_departure_as_delayed_when_that_event_has_realtime(?string $reason, bool $cancelled, bool $delayed): void
+    {
+        Http::preventStrayRequests();
+        $journey = $this->journey();
+        $journey['legs'][0]['scheduledStartTime'] = '2026-12-07T11:25:00Z';
+        $journey['legs'][0]['scheduledEndTime'] = '2026-12-07T11:45:00Z';
+        $journey['legs'][0]['realTime'] = true;
+        $journey['legs'][0]['cancelled'] = $cancelled;
+        $journey['legs'][0]['from']['departureTimestampReason'] = $reason;
+        $journey['legs'][0]['from']['track'] = '4';
+        $journey['legs'][0]['to']['scheduledTrack'] = '8';
+        Http::fake(['api.transitous.org/api/v6/plan*' => Http::response(['itineraries' => [$journey]])]);
+
+        $response = $this->get(route('planner.results', $this->search()))->assertOk()
+            ->assertSeeText('gepland 12:25')->assertSeeText('Perron 4')->assertSeeText('Perron 8');
+
+        if ($delayed) {
+            $response->assertSee('class="journey-time journey-time-delayed"', false);
+        } else {
+            $response->assertDontSee('class="journey-time journey-time-delayed"', false);
+        }
+
+        Http::assertSentCount(1);
+    }
+
+    public static function departureInformation(): array
+    {
+        return [
+            'observed' => ['OBSERVED', false, true],
+            'propagated' => ['PROPAGATED', false, true],
+            'predicted' => ['PREDICTED', false, true],
+            'missing' => [null, false, false],
+            'no realtime' => ['NO_RT_DATA', false, false],
+            'inconsistent' => ['INCONSISTENT_RT', false, false],
+            'cancelled' => ['PREDICTED', true, false],
+        ];
+    }
+
+    public function test_a_walking_leg_with_the_same_stop_id_is_shown_as_a_transfer(): void
+    {
+        Http::preventStrayRequests();
+        $journey = $this->journey();
+        $journey['legs'][0]['mode'] = 'WALK';
+        $journey['legs'][0]['from']['id'] = 'same-stop';
+        $journey['legs'][0]['to']['id'] = 'same-stop';
+        Http::fake(['api.transitous.org/api/v6/plan*' => Http::response(['itineraries' => [$journey]])]);
+
+        $this->get(route('planner.results', $this->search()))->assertOk()
+            ->assertSeeText('Overstappen in Beginhalte')->assertSeeText('20 min overstaptijd')
+            ->assertDontSeeText('min lopen');
         Http::assertSentCount(1);
     }
 

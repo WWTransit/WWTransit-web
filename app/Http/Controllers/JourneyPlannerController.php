@@ -79,7 +79,7 @@ class JourneyPlannerController extends Controller
         ], $error === null ? 200 : 503)->header('Cache-Control', 'no-store');
     }
 
-    /** @return array{departure: CarbonImmutable, arrival: CarbonImmutable, duration: int, transfers: int, legs: list<array{origin: string, destination: string, line: string, departure: CarbonImmutable, arrival: CarbonImmutable, cancelled: bool}>} */
+    /** @return array{departure: CarbonImmutable, arrival: CarbonImmutable, duration: int, transfers: int, cancelled: bool, legs: list<array<string, mixed>>} */
     private function normalizeJourney(mixed $journey, string $timezone): array
     {
         $validator = Validator::make(is_array($journey) ? $journey : [], [
@@ -91,10 +91,21 @@ class JourneyPlannerController extends Controller
             'legs.*' => ['required', 'array'],
             'legs.*.from.name' => ['required', 'string'],
             'legs.*.to.name' => ['required', 'string'],
+            'legs.*.from.id' => ['nullable', 'string'],
+            'legs.*.to.id' => ['nullable', 'string'],
+            'legs.*.from.track' => ['nullable', 'string'],
+            'legs.*.to.track' => ['nullable', 'string'],
+            'legs.*.from.scheduledTrack' => ['nullable', 'string'],
+            'legs.*.to.scheduledTrack' => ['nullable', 'string'],
+            'legs.*.from.departureTimestampReason' => ['nullable', 'string'],
+            'legs.*.to.arrivalTimestampReason' => ['nullable', 'string'],
             'legs.*.mode' => ['required', 'string'],
             'legs.*.displayName' => ['nullable', 'string'],
             'legs.*.startTime' => ['required', 'string', 'date'],
             'legs.*.endTime' => ['required', 'string', 'date', 'after_or_equal:legs.*.startTime'],
+            'legs.*.scheduledStartTime' => ['nullable', 'string', 'date'],
+            'legs.*.scheduledEndTime' => ['nullable', 'string', 'date'],
+            'legs.*.distance' => ['nullable', 'numeric', 'min:0'],
             'legs.*.cancelled' => ['sometimes', 'boolean'],
         ]);
 
@@ -102,19 +113,56 @@ class JourneyPlannerController extends Controller
             throw new UnexpectedValueException('Transitous returned an invalid itinerary.');
         }
 
+        $legs = array_values(array_map(fn (array $leg): array => $this->normalizeLeg($leg, $timezone), $journey['legs']));
+
         return [
             'departure' => CarbonImmutable::parse($journey['startTime'])->setTimezone($timezone),
             'arrival' => CarbonImmutable::parse($journey['endTime'])->setTimezone($timezone),
             'duration' => (int) ceil($journey['duration'] / 60),
             'transfers' => (int) $journey['transfers'],
-            'legs' => array_values(array_map(fn (array $leg): array => [
-                'origin' => $leg['from']['name'],
-                'destination' => $leg['to']['name'],
-                'line' => $leg['mode'] === 'WALK' ? 'Lopen' : (($leg['displayName'] ?? '') ?: (config('services.transitous.modes')[$leg['mode']] ?? 'OV')),
-                'departure' => CarbonImmutable::parse($leg['startTime'])->setTimezone($timezone),
-                'arrival' => CarbonImmutable::parse($leg['endTime'])->setTimezone($timezone),
-                'cancelled' => (bool) ($leg['cancelled'] ?? false),
-            ], $journey['legs'])),
+            'cancelled' => in_array(true, array_column($legs, 'cancelled'), true),
+            'legs' => $legs,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $leg
+     * @return array{origin: string, destination: string, walking: bool, transfer: bool, line: string, icon: string, departure: CarbonImmutable, arrival: CarbonImmutable, duration: int, distance: ?int, planned_departure: ?CarbonImmutable, planned_arrival: ?CarbonImmutable, realtime_departure: bool, realtime_arrival: bool, departure_platform: ?string, arrival_platform: ?string, cancelled: bool, stops: null}
+     */
+    private function normalizeLeg(array $leg, string $timezone): array
+    {
+        $walking = $leg['mode'] === 'WALK';
+        $transfer = $walking && isset($leg['from']['id'], $leg['to']['id'])
+            && $leg['from']['id'] === $leg['to']['id'];
+        $departure = CarbonImmutable::parse($leg['startTime'])->setTimezone($timezone);
+        $arrival = CarbonImmutable::parse($leg['endTime'])->setTimezone($timezone);
+        $cancelled = (bool) ($leg['cancelled'] ?? false);
+
+        return [
+            'origin' => $leg['from']['name'],
+            'destination' => $leg['to']['name'],
+            'walking' => $walking,
+            'transfer' => $transfer,
+            'line' => $walking ? 'Lopen' : (($leg['displayName'] ?? '') ?: (config('services.transitous.modes')[$leg['mode']] ?? 'OV')),
+            'icon' => match ($leg['mode']) {
+                'WALK' => 'route',
+                'BUS', 'COACH' => 'bus',
+                'TRAM' => 'tram',
+                'SUBWAY' => 'metro',
+                default => 'train',
+            },
+            'departure' => $departure,
+            'arrival' => $arrival,
+            'duration' => (int) ceil(($arrival->getTimestamp() - $departure->getTimestamp()) / 60),
+            'distance' => isset($leg['distance']) ? (int) round($leg['distance']) : null,
+            'planned_departure' => isset($leg['scheduledStartTime']) ? CarbonImmutable::parse($leg['scheduledStartTime'])->setTimezone($timezone) : null,
+            'planned_arrival' => isset($leg['scheduledEndTime']) ? CarbonImmutable::parse($leg['scheduledEndTime'])->setTimezone($timezone) : null,
+            'realtime_departure' => ! $walking && ! $cancelled && in_array($leg['from']['departureTimestampReason'] ?? null, ['OBSERVED', 'PROPAGATED', 'PREDICTED'], true),
+            'realtime_arrival' => ! $walking && ! $cancelled && in_array($leg['to']['arrivalTimestampReason'] ?? null, ['OBSERVED', 'PROPAGATED', 'PREDICTED'], true),
+            'departure_platform' => $leg['from']['track'] ?? $leg['from']['scheduledTrack'] ?? null,
+            'arrival_platform' => $leg['to']['track'] ?? $leg['to']['scheduledTrack'] ?? null,
+            'cancelled' => $cancelled,
+            'stops' => null,
         ];
     }
 }

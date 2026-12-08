@@ -41,21 +41,7 @@
                     <div class="alert alert-danger" role="alert">{{ $error }}</div>
                 @elseif (isset($search['from'], $search['to']))
                     <h2 class="h4 mb-3">Reisopties van {{ $search['fromName'] }} naar {{ $search['toName'] }}</h2>
-                    @forelse ($journeys as $journey)
-                        <article class="border rounded p-3 p-md-4 mb-3 bg-white">
-                            <h3 class="h5">{{ $journey['departure']->format('H:i') }} → {{ $journey['arrival']->format('H:i') }}</h3>
-                            <p>{{ $journey['departure']->format('d-m-Y') }}@if (! $journey['departure']->isSameDay($journey['arrival'])) → {{ $journey['arrival']->format('d-m-Y') }}@endif · {{ intdiv($journey['duration'], 60) }} uur {{ $journey['duration'] % 60 }} min · {{ $journey['transfers'] === 0 ? 'Rechtstreeks' : $journey['transfers'].' '.($journey['transfers'] === 1 ? 'overstap' : 'overstappen') }}</p>
-                            @if ($journey['cancelled'])
-                                <p class="alert alert-danger">Een of meer reisdelen zijn uitgevallen.</p>
-                            @endif
-                            <x-journey-timeline :legs="$journey['legs']" :show-stops="false" />
-                            @if ($journey['reference'])
-                                <a class="btn btn-brand mt-3" href="{{ route('oebb-planner.show', ['journey' => $journey['reference']]) }}">Bekijk reis en kaart</a>
-                            @endif
-                        </article>
-                    @empty
-                        <p role="status">Geen reizen gevonden. Probeer andere stations of een ander vertrekmoment.</p>
-                    @endforelse
+                    <x-journey-results :journeys="$journeys" details-route="oebb-planner.show" />
                 @endif
                 <p class="departure-source">Bron: <a href="https://fahrplan.oebb.at/">ÖBB</a>. Actuele informatie is niet voor elke verbinding beschikbaar.</p>
             </div>

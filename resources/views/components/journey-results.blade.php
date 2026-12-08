@@ -1,0 +1,36 @@
+@props(['journeys', 'detailsRoute' => null])
+
+@if (count($journeys))
+    <div class="journey-results" data-journey-results>
+        <nav class="journey-options" aria-label="Reisopties">
+            @foreach ($journeys as $index => $journey)
+                <a class="journey-option" href="#journey-detail-{{ $index }}" data-journey-choice>
+                    <strong>{{ $journey['departure']->format('H:i') }} → {{ $journey['arrival']->format('H:i') }}</strong>
+                    <span>{{ intdiv($journey['duration'], 60) }} uur {{ $journey['duration'] % 60 }} min · {{ $journey['transfers'] === 0 ? 'Rechtstreeks' : $journey['transfers'].' overstap'.($journey['transfers'] === 1 ? '' : 'pen') }}</span>
+                    <small>{{ $journey['departure']->format('d-m-Y') }}@if (! $journey['departure']->isSameDay($journey['arrival'])) → {{ $journey['arrival']->format('d-m-Y') }}@endif</small>
+                    @if ($journey['cancelled'])
+                        <span class="text-danger">Bevat uitgevallen reisdelen</span>
+                    @endif
+                </a>
+            @endforeach
+        </nav>
+
+        <div class="journey-details">
+            <button class="journey-back btn btn-outline-brand mb-3" type="button" data-journey-back>← Alle reisopties</button>
+            @foreach ($journeys as $index => $journey)
+                <section id="journey-detail-{{ $index }}" data-journey-detail>
+                    <h2 class="h4" tabindex="-1">Reis van {{ $journey['departure']->format('H:i') }} tot {{ $journey['arrival']->format('H:i') }}</h2>
+                    @if ($journey['cancelled'])
+                        <p class="alert alert-danger">Een of meer reisdelen zijn uitgevallen.</p>
+                    @endif
+                    <x-journey-timeline :legs="$journey['legs']" :show-stops="false" />
+                    @if ($detailsRoute && ($journey['reference'] ?? null))
+                        <a class="btn btn-brand mt-3" href="{{ route($detailsRoute, ['journey' => $journey['reference']]) }}">Bekijk reis en kaart</a>
+                    @endif
+                </section>
+            @endforeach
+        </div>
+    </div>
+@else
+    <p role="status">Geen reizen gevonden. Probeer andere haltes of een ander vertrekmoment.</p>
+@endif

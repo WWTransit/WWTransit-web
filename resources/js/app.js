@@ -7,6 +7,7 @@ import './vehicle-form';
 import './departure-board';
 import './oebb-trains';
 import './oebb-planner';
+import './journey-results';
 
 if (document.querySelector('[data-journey-map]')) {
     import('./oebb-journey-map').catch(() => {

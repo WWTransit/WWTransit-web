@@ -20,6 +20,34 @@ class JourneyPlannerResultsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_each_journey_choice_links_to_its_own_readable_details_without_javascript(): void
+    {
+        Http::preventStrayRequests();
+        $first = $this->journey();
+        $second = $this->journey();
+        $second['legs'][0]['displayName'] = '43';
+        $second['legs'][0]['to']['name'] = 'Andere bestemming';
+        Http::fake(['api.transitous.org/api/v6/plan*' => Http::response(['itineraries' => [$first, $second]])]);
+
+        $response = $this->get(route('planner.results', $this->search()))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $choices = $xpath->query('//*[@data-journey-choice]');
+        $this->assertCount(2, $choices);
+
+        foreach (['42', '43'] as $index => $line) {
+            $target = substr($choices->item($index)->getAttribute('href'), 1);
+            $detail = $document->getElementById($target);
+            $this->assertNotNull($detail);
+            $this->assertFalse($detail->hasAttribute('hidden'));
+            $this->assertStringContainsString($line, $detail->textContent);
+        }
+
+        $this->assertStringContainsString('Andere bestemming', $detail->textContent);
+        Http::assertSentCount(1);
+    }
+
     #[DataProvider('departureTimes')]
     public function test_search_uses_the_selected_timezone_and_calls_transitous(string $dateTime, string $timezone, string $utc): void
     {

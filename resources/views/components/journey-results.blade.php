@@ -3,7 +3,7 @@
 @if (count($journeys))
     <div class="journey-results" data-journey-results>
         <div class="journey-options">
-            <h2 class="h4">Reisopties</h2>
+            <h2 class="h4 journey-results-heading">Reisopties</h2>
             <nav class="journey-option-list" aria-label="Reisopties">
                 @foreach ($journeys as $index => $journey)
                     <a class="journey-option" href="#journey-detail-{{ $index }}" data-journey-choice>
@@ -22,7 +22,10 @@
             <button class="journey-back btn btn-outline-brand mb-3" type="button" data-journey-back>← Alle reisopties</button>
             @foreach ($journeys as $index => $journey)
                 <section id="journey-detail-{{ $index }}" data-journey-detail>
-                    <h2 class="h4" tabindex="-1">Reis van {{ $journey['departure']->format('H:i') }} tot {{ $journey['arrival']->format('H:i') }}</h2>
+                    <div class="journey-results-heading">
+                        <h2 class="h4 mb-0" tabindex="-1">Reis van {{ $journey['departure']->format('H:i') }} tot {{ $journey['arrival']->format('H:i') }}</h2>
+                        <button class="btn btn-outline-brand" type="button" disabled>Hele reis toevoegen aan mijn ritten</button>
+                    </div>
                     @if ($journey['cancelled'])
                         <p class="alert alert-danger">Een of meer reisdelen zijn uitgevallen.</p>
                     @endif

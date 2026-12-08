@@ -48,6 +48,33 @@ class JourneyPlannerResultsTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_results_keep_the_search_fields_filled_for_another_search(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['api.transitous.org/api/v6/plan*' => Http::response(['itineraries' => []])]);
+        $search = [...$this->search(), 'fromName' => 'Station <A> & "B"', 'tz' => 'Europe/London'];
+
+        $response = $this->get(route('planner.results', $search))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $form = $xpath->query('//form[@data-transitous-planner]')->item(0);
+        $this->assertNotNull($form);
+        $this->assertSame(route('planner.results'), $form->getAttribute('action'));
+        $this->assertSame('GET', $form->getAttribute('method'));
+
+        foreach ($search as $field => $value) {
+            $input = $xpath->query('.//input[@name="'.$field.'"]', $form)->item(0);
+            $this->assertNotNull($input);
+            $this->assertSame($value, $input->getAttribute('value'));
+        }
+
+        $token = $xpath->query('//meta[@name="csrf-token"]')->item(0);
+        $this->assertNotNull($token);
+        $this->assertNotSame('', $token->getAttribute('content'));
+        Http::assertSentCount(1);
+    }
+
     #[DataProvider('departureTimes')]
     public function test_search_uses_the_selected_timezone_and_calls_transitous(string $dateTime, string $timezone, string $utc): void
     {

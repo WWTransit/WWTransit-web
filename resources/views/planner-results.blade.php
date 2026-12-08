@@ -2,6 +2,7 @@
 <html lang="nl">
     <head>
         <meta charset="utf-8">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#1c6266">
         <title>Reisopties — WWTransit</title>
@@ -16,6 +17,7 @@
                 <a class="text-link mb-4" href="{{ route('transitous-planner.index') }}">← Nieuwe reis plannen</a>
                 <h1 class="section-heading">Reisopties</h1>
                 <p class="section-intro">Van {{ $search['fromName'] }} naar {{ $search['toName'] }}. Alle tijden in {{ $timezone }}.</p>
+                <x-transitous-planner-form :search="$search" />
                 @if ($error)
                     <div class="alert alert-danger" role="alert">{{ $error }} <a href="{{ $retryUrl }}">Opnieuw proberen</a></div>
                 @else

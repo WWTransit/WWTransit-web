@@ -31,6 +31,10 @@ jobs:
             exit 0
           fi
 
-          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head cloud \
-            --title "Wijzigingen van cloud naar master" \
-            --body "Automatisch geopend na een push naar cloud. Controleer de wijzigingen voor het samenvoegen."
+          if ! result=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f base=master -f head=cloud \
+            -f title="Wijzigingen van cloud naar master" \
+            -f body="Automatisch geopend na een push naar cloud. Controleer de wijzigingen voor het samenvoegen." --jq '.html_url' 2>&1); then
+            echo "::error::${result//$'\n'/ }"
+            exit 1
+          fi
+          echo "$result"

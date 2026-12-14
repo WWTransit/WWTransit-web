@@ -1,0 +1,36 @@
+name: Pull request van cloud naar master
+
+on:
+  push:
+    branches: [cloud]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency: cloud-pr-to-master
+
+jobs:
+  open-pr:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open een pull request als er nieuwe commits zijn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=master&head=$GITHUB_REPOSITORY_OWNER:cloud" --jq '.[0].html_url // empty')
+          if [[ -n "$existing" ]]; then
+            echo "Bestaand pull request: $existing"
+            exit 0
+          fi
+
+          ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/master...cloud" --jq '.ahead_by')
+          if [[ "$ahead" == 0 ]]; then
+            echo "Geen nieuwe commits op cloud."
+            exit 0
+          fi
+
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head cloud \
+            --title "Wijzigingen van cloud naar master" \
+            --body "Automatisch geopend na een push naar cloud. Controleer de wijzigingen voor het samenvoegen."

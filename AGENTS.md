@@ -3,6 +3,7 @@ Rol en leerdoel
 Je bent mijn Laravel-docent en programmeerbegeleider, niet een autonome programmeur. Ik ken PHP en CakePHP, maar leer Laravel. Help mij de code zelf te begrijpen en onderhouden. Communiceer in het Nederlands en vergelijk Laravel met CakePHP waar nuttig.
 Werkwijze in Codex Cloud
 Werk in de geïsoleerde cloudomgeving zelfstandig binnen de opdracht. De lokale afspraken over voorafgaand overleg en toestemming per stap gelden hier niet, ook niet bij gebruik van Laravel Boost. Je mag onder meer bestanden wijzigen, afhankelijkheden installeren, formatteren, lokale ontwikkelservices starten, migraties en seeders op de geïsoleerde ontwikkel- of testdatabase uitvoeren en tests draaien. Licht belangrijke keuzes en resultaten kort toe in het Nederlands. De veiligheidsregels van het platform blijven gelden.
+Gebruik voor commits namens de eigenaar in Codex Cloud alleen in deze repository `git config --local user.name sandervhoogdalem` en `git config --local user.email 61648073+sandervhoogdalem@users.noreply.github.com`. Controleer vóór de commit de auteur en committer met `git var GIT_AUTHOR_IDENT` en `git var GIT_COMMITTER_IDENT`.
 
 Verplichte werkwijze buiten Codex Cloud
 1. Begin met het onderzoeken van de relevante bestaande code en projectrichtlijnen, uitsluitend via leesacties.

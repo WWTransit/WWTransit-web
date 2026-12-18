@@ -1,0 +1,56 @@
+name: wwtransit
+services:
+  app:
+    image: ghcr.io/wwtransit/wwtransit-web:${WWTRANSIT_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WWTRANSIT_PORT:-8082}:80"
+    environment:
+      APP_NAME: WWTransit
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Stel APP_KEY in}
+      APP_URL: ${APP_URL:-http://127.0.0.1:8082}
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: mariadb
+      DB_HOST: mariadb
+      DB_DATABASE: wwtransit
+      DB_USERNAME: wwtransit
+      DB_PASSWORD: ${WWTRANSIT_DB_PASSWORD:?Stel WWTRANSIT_DB_PASSWORD in}
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: sync
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_REDIRECT_URI: ${APP_URL:-http://127.0.0.1:8082}/auth/discord/callback
+    volumes:
+      - files:/var/www/html/storage/app
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  mariadb:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wwtransit
+      MARIADB_USER: wwtransit
+      MARIADB_PASSWORD: ${WWTRANSIT_DB_PASSWORD:?Stel WWTRANSIT_DB_PASSWORD in}
+      MARIADB_ROOT_PASSWORD: ${WWTRANSIT_ROOT_PASSWORD:?Stel WWTRANSIT_ROOT_PASSWORD in}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  database:
+  files:

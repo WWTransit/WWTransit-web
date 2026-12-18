@@ -20,6 +20,7 @@
                             <li><a @class(['dropdown-item', 'active' => request()->routeIs('oebb-planner.*')]) href="{{ route('oebb-planner.index') }}" @if(request()->routeIs('oebb-planner.*')) aria-current="page" @endif>ÖBB</a></li>
                         </ul>
                     </li>
+                    <li class="nav-item"><span class="nav-link">Materieel</span></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('home') }}#over">Over het project</a></li>
                 </ul>
                 @auth

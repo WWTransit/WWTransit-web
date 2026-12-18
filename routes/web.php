@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminStopController;
 use App\Http\Controllers\AdminStopLinkController;
+use App\Http\Controllers\AdminVehicleController;
 use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DiscordAuthController;
 use App\Http\Controllers\OebbJourneyController;
@@ -16,6 +17,10 @@ Route::view('/', 'home')->name('home');
 
 Route::prefix('beheer')->name('admin.')->middleware('can:access-admin')->group(function (): void {
     Route::view('/', 'admin.index')->name('index');
+    Route::resource('materieel', AdminVehicleController::class)
+        ->parameters(['materieel' => 'vehicle'])
+        ->names('vehicles')
+        ->except('show');
     Route::get('/haltes', [AdminStopController::class, 'index'])->name('stops.index');
     Route::get('/haltes/{stop}/bewerken', [AdminStopController::class, 'edit'])->name('stops.edit');
     Route::patch('/haltes/{stop}', [AdminStopController::class, 'update'])->name('stops.update');

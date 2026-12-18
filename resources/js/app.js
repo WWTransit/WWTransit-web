@@ -3,6 +3,7 @@ import 'bootstrap/js/dist/dropdown';
 import 'bootstrap/js/dist/modal';
 import 'bootstrap/js/dist/tab';
 import './stop-search';
+import './vehicle-form';
 import './departure-board';
 import './oebb-trains';
 import './oebb-planner';

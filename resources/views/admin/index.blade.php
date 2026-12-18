@@ -16,8 +16,9 @@
             <a class="text-link mb-4" href="{{ route('home') }}">← Terug naar de homepage</a>
             <h1 class="section-heading mb-3">Beheer</h1>
             <p class="section-intro">Welkom in het beheer van WWTransit.</p>
-            <p>Bekijk bestaande haltes, pas hun naam aan en zoek haltevermeldingen in de omgeving.</p>
+            <p>Beheer haltes en materieel van vervoerders.</p>
             <a class="btn btn-brand" href="{{ route('admin.stops.index') }}">Haltes beheren</a>
+            <a class="btn btn-brand" href="{{ route('admin.vehicles.index') }}">Materieel beheren</a>
         </main>
 
         <x-site-footer />

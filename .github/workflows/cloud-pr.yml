@@ -15,26 +15,62 @@ jobs:
     if: github.event.deleted == false
     runs-on: ubuntu-latest
     steps:
-      - name: Open een pull request als er nieuwe commits zijn
+      - name: Genereer titel en samenvatting uit commits
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: python
         run: |
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=master&head=$GITHUB_REPOSITORY_OWNER:cloud" --jq '.[0].html_url // empty')
-          if [[ -n "$existing" ]]; then
-            echo "Bestaand pull request: $existing"
-            exit 0
-          fi
+          import json
+          import os
+          import subprocess
+          import textwrap
 
-          ahead=$(gh api "repos/$GITHUB_REPOSITORY/compare/master...cloud" --jq '.ahead_by')
-          if [[ "$ahead" == 0 ]]; then
-            echo "Geen nieuwe commits op cloud."
-            exit 0
-          fi
+          repo = os.environ["GITHUB_REPOSITORY"]
+          owner = os.environ["GITHUB_REPOSITORY_OWNER"]
 
-          if ! result=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f base=master -f head=cloud \
-            -f title="Wijzigingen van cloud naar master" \
-            -f body="Automatisch geopend na een push naar cloud. Controleer de wijzigingen voor het samenvoegen." --jq '.html_url' 2>&1); then
-            echo "::error::${result//$'\n'/ }"
-            exit 1
-          fi
-          echo "$result"
+          def api(path, *args, data=None):
+              result = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/{path}", *args],
+                  input=json.dumps(data) if data else None,
+                  text=True, stdout=subprocess.PIPE, check=True,
+              )
+              return json.loads(result.stdout)
+
+          commits = []
+          page = 1
+          while True:
+              comparison = api(f"compare/master...cloud?per_page=100&page={page}")
+              commits.extend(comparison["commits"])
+              if len(commits) >= comparison["total_commits"] or not comparison["commits"]:
+                  break
+              page += 1
+          if not commits:
+              print("Geen nieuwe commits op cloud.")
+              raise SystemExit(0)
+
+          changes = [c for c in commits if len(c["parents"]) < 2] or commits
+          subjects = [c["commit"]["message"].split("\n")[0].strip() or c["sha"][:7] for c in changes]
+          suffix = {1: "", 2: " (+1 wijziging)"}.get(len(changes), f" (+{len(changes)-1} wijzigingen)")
+          title = textwrap.shorten(subjects[0], width=120-len(suffix), placeholder="…") + suffix
+          marker = "<!-- einde-cloud-samenvatting -->"
+          lines = ["## Samenvatting", ""]
+          for commit, subject in zip(changes[:100], subjects):
+              lines.append(f"- {subject[:240]} ([{commit['sha'][:7]}]({commit['html_url']}))")
+          if len(changes) > 100:
+              lines.append(f"- Zie de overige {len(changes)-100} wijzigingen onder Commits.")
+          body = "\n".join([*lines, "", marker])
+
+          pulls = api(f"pulls?state=open&base=master&head={owner}:cloud")
+          if pulls:
+              pr = pulls[0]
+              previous = pr["body"] or ""
+              if marker in previous:
+                  body += previous.partition(marker)[2]
+              elif previous and previous != "Automatisch geopend na een push naar cloud. Controleer de wijzigingen voor het samenvoegen.":
+                  body += "\n\n" + previous
+              result = api(f"pulls/{pr['number']}", "--method", "PATCH", "--input", "-",
+                           data={"title": title, "body": body})
+          else:
+              result = api("pulls", "--method", "POST", "--input", "-",
+                           data={"base": "master", "head": "cloud", "title": title, "body": body})
+          print(result["html_url"])

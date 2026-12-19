@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\OperatorController;
 use App\Http\Controllers\AdminStopController;
 use App\Http\Controllers\AdminStopLinkController;
 use App\Http\Controllers\AdminVehicleController;
@@ -22,6 +23,15 @@ Route::prefix('beheer')->name('admin.')->middleware('can:access-admin')->group(f
         ->parameters(['materieel' => 'vehicle'])
         ->names('vehicles')
         ->except('show');
+    Route::resource('vervoerders', OperatorController::class)->except('show')
+        ->parameters(['vervoerders' => 'operator'])->names([
+            'index' => 'operators.index',
+            'create' => 'operators.create',
+            'store' => 'operators.store',
+            'edit' => 'operators.edit',
+            'update' => 'operators.update',
+            'destroy' => 'operators.destroy',
+        ]);
     Route::get('/haltes', [AdminStopController::class, 'index'])->name('stops.index');
     Route::get('/haltes/{stop}/bewerken', [AdminStopController::class, 'edit'])->name('stops.edit');
     Route::patch('/haltes/{stop}', [AdminStopController::class, 'update'])->name('stops.update');

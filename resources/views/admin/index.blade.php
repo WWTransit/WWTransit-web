@@ -19,6 +19,7 @@
             <p>Beheer haltes en materieel van vervoerders.</p>
             <a class="btn btn-brand" href="{{ route('admin.stops.index') }}">Haltes beheren</a>
             <a class="btn btn-brand" href="{{ route('admin.vehicles.index') }}">Materieel beheren</a>
+            <a class="btn btn-brand" href="{{ route('admin.operators.index') }}">Vervoerders beheren</a>
         </main>
 
         <x-site-footer />

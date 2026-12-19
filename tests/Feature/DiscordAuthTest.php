@@ -35,6 +35,19 @@ class DiscordAuthTest extends TestCase
         $response->assertSessionHas('state', $parameters['state']);
     }
 
+    public function test_discord_login_is_limited_per_minute(): void
+    {
+        config(['services.discord.client_id' => 'test-client', 'services.discord.redirect' => 'http://localhost/auth/discord/callback']);
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->get(route('auth.discord.redirect'))->assertRedirect();
+        }
+
+        $this->get(route('auth.discord.redirect'))->assertTooManyRequests();
+        $this->travel(61)->seconds();
+        $this->get(route('auth.discord.redirect'))->assertRedirect();
+    }
+
     public function test_first_login_creates_a_user_without_email_or_password_and_starts_a_new_session(): void
     {
         Socialite::fake('discord', SocialiteUser::fake([

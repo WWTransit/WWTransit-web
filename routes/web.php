@@ -90,4 +90,7 @@ Route::prefix('account')->name('account.')->middleware('auth')->group(function (
         ->name('security');
     Route::post('/security/enable', [SecurityController::class, 'enable'])
         ->name('security.enable');
+    Route::post('/security/confirm', [SecurityController::class, 'confirm'])
+        ->middleware('throttle:5,1')
+        ->name('security.confirm');
 });

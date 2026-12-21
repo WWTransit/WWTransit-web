@@ -8,5 +8,8 @@ use Illuminate\View\View;
 
 class SecurityController extends Controller
 {
-    //
+    public function index(Request $request): View
+    {
+        return view('account.security');
+    }
 }

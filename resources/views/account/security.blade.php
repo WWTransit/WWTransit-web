@@ -19,6 +19,12 @@
 
             <h2>Tweestapsverificatie</h2>
 
+            @if (session('success'))
+                <div class="alert alert-success">
+                    {{ session('success') }}
+                </div>
+            @endif
+
             @if (auth()->user()->hasEnabledTwoFactorAuthentication())
 
                 <span class="badge text-bg-success">Ingeschakeld</span>
@@ -32,6 +38,37 @@
                 <div class="bg-white p-3 d-inline-block mb-3">
                     {!! auth()->user()->twoFactorQrCodeSvg() !!}
                 </div>
+
+                <form method="POST" action="{{ route('account.security.confirm') }}">
+                @csrf
+
+                <div class="mb-3">
+                    <label for="code" class="form-label">
+                        Verificatiecode
+                    </label>
+
+                    <input
+                        type="text"
+                        name="code"
+                        id="code"
+                        class="form-control @error('code') is-invalid @enderror"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        maxlength="6"
+                        required
+                    >
+
+                    @error('code')
+                        <div class="invalid-feedback">
+                            {{ $message }}
+                        </div>
+                    @enderror
+                </div>
+
+                <button type="submit" class="btn btn-brand">
+                    Bevestigen
+                </button>
+            </form>
 
             @else
 

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
+use Illuminate\Validation\ValidationException;
 
 class SecurityController extends Controller
 {
@@ -34,13 +35,16 @@ class SecurityController extends Controller
         Request $request,
         ConfirmTwoFactorAuthentication $confirm
     ): RedirectResponse {
-        $user = $request->user();
+        $request->validate([
+            'code' => ['required', 'string'],
+        ]);
 
-        if (! $user->two_factor_secret) {
-            return redirect()->route('account.security');
+        try {
+            $confirm($request->user(), $request->code);
+        } catch (ValidationException $e) {
+            return redirect()->route('account.security')
+                ->withErrors(['code' => __('The provided two factor authentication code was invalid.')]);
         }
-
-        $confirm($user, $request->input('code'));
 
         return redirect()->route('account.security');
     }

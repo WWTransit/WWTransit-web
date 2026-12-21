@@ -88,4 +88,6 @@ Route::post('/uitloggen', [DiscordAuthController::class, 'logout'])
 Route::prefix('account')->name('account.')->middleware('auth')->group(function (): void {
     Route::get('/security', [SecurityController::class, 'index'])
         ->name('security');
+    Route::post('/security/enable', [SecurityController::class, 'enable'])
+        ->name('security.enable');
 });

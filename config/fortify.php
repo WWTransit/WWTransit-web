@@ -45,7 +45,7 @@ return [
     |
     */
 
-    'username' => 'discord_id',
+    'username' => 'name',
 
     'email' => 'email',
 

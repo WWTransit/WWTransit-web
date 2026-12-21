@@ -20,9 +20,30 @@
             <h2>Tweestapsverificatie</h2>
 
             @if (auth()->user()->hasEnabledTwoFactorAuthentication())
+
                 <span class="badge text-bg-success">Ingeschakeld</span>
+
+            @elseif (auth()->user()->two_factor_secret)
+
+                <h3>Google Authenticator koppelen</h3>
+
+                <p>Scan onderstaande QR-code met je authenticator-app.</p>
+
+                <div class="bg-white p-3 d-inline-block mb-3">
+                    {!! auth()->user()->twoFactorQrCodeSvg() !!}
+                </div>
+
             @else
+
                 <span class="badge text-bg-secondary">Uitgeschakeld</span>
+
+                <form method="POST" action="{{ route('account.security.enable') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-brand mt-3">
+                        Tweestapsverificatie inschakelen
+                    </button>
+                </form>
+
             @endif
         </main>
 

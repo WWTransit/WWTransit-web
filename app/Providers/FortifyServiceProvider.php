@@ -26,10 +26,6 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
 
-        RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by(app(LoginRateLimiter::class)->throttleKeyFor($request));
-        });
-
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });

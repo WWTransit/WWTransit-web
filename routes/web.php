@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DiscordAuthController;
 use App\Http\Controllers\JourneyPlannerController;
 use App\Http\Controllers\OebbJourneyController;
+use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\OebbTrainController;
 use App\Http\Controllers\StopIdentifierUpdateController;
 use App\Http\Controllers\StopSearchController;
@@ -83,3 +84,8 @@ Route::get('/auth/discord/callback', [DiscordAuthController::class, 'callback'])
 
 Route::post('/uitloggen', [DiscordAuthController::class, 'logout'])
     ->name('logout');
+
+Route::prefix('account')->name('account.')->middleware('auth')->group(function (): void {
+    Route::get('/security', [SecurityController::class, 'index'])
+        ->name('security');
+});

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 
 class SecurityController extends Controller
 {
@@ -27,5 +28,20 @@ class SecurityController extends Controller
         }
 
         return redirect()->route('account.security');
-}
+    }
+
+    public function confirm(
+        Request $request,
+        ConfirmTwoFactorAuthentication $confirm
+    ): RedirectResponse {
+        $user = $request->user();
+
+        if (! $user->two_factor_secret) {
+            return redirect()->route('account.security');
+        }
+
+        $confirm($user, $request->input('code'));
+
+        return redirect()->route('account.security');
+    }
 }

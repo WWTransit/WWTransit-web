@@ -1,3 +1,31 @@
-<div>
-    <!-- Waste no more time arguing what a good man should be, be one. - Marcus Aurelius -->
-</div>
+<!DOCTYPE html>
+<html lang="nl">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#1c6266">
+        <title>Beveiliging — WWTransit</title>
+        <link rel="icon" type="image/png" href="{{ asset('wwtransit-logo.png') }}">
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    </head>
+    <body>
+        <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+        <x-site-header />
+
+        <main id="inhoud" class="container py-5">
+            <a class="text-link mb-4" href="{{ route('home') }}">← Terug naar de homepage</a>
+            <h1 class="section-heading mb-3">Beveiliging</h1>
+            <p class="section-intro">Beheer de beveiliging van je WWTransit-account.</p>
+
+            <h2>Tweestapsverificatie</h2>
+
+            @if (auth()->user()->hasEnabledTwoFactorAuthentication())
+                <span class="badge text-bg-success">Ingeschakeld</span>
+            @else
+                <span class="badge text-bg-secondary">Uitgeschakeld</span>
+            @endif
+        </main>
+
+        <x-site-footer />
+    </body>
+</html>

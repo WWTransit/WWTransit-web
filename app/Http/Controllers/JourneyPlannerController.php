@@ -25,10 +25,15 @@ class JourneyPlannerController extends Controller
         return view('transitous-planner');
     }
 
+    public function motis(): View
+    {
+        return view('motis-planner');
+    }
+
     public function results(Request $request): Response
     {
         $search = $request->validate([
-            'provider' => ['required', 'string', Rule::in(['transitous'])],
+            'provider' => ['required', 'string', Rule::in(['transitous', 'motis'])],
             'from' => ['required', 'string', 'max:512'],
             'to' => ['required', 'string', 'max:512', 'different:from'],
             'fromName' => ['required', 'string', 'max:255'],

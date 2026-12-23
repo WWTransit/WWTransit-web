@@ -8,6 +8,7 @@ use App\Http\Controllers\DepartureController;
 use App\Http\Controllers\DiscordAuthController;
 use App\Http\Controllers\JourneyPlannerController;
 use App\Http\Controllers\OebbJourneyController;
+use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\OebbTrainController;
 use App\Http\Controllers\StopIdentifierUpdateController;
 use App\Http\Controllers\StopSearchController;
@@ -53,6 +54,8 @@ Route::get('/plan/oebb', [OebbJourneyController::class, 'index'])
 
 Route::get('/plan', [JourneyPlannerController::class, 'transitous'])
     ->name('transitous-planner.index');
+Route::get('/motis', [JourneyPlannerController::class, 'motis'])
+    ->name('motis-planner.index');
 
 Route::get('/plan/results', [JourneyPlannerController::class, 'results'])
     ->middleware('throttle:30,1')->name('planner.results');
@@ -83,3 +86,13 @@ Route::get('/auth/discord/callback', [DiscordAuthController::class, 'callback'])
 
 Route::post('/uitloggen', [DiscordAuthController::class, 'logout'])
     ->name('logout');
+
+Route::prefix('account')->name('account.')->middleware('auth')->group(function (): void {
+    Route::get('/security', [SecurityController::class, 'index'])
+        ->name('security');
+    Route::post('/security/enable', [SecurityController::class, 'enable'])
+        ->name('security.enable');
+    Route::post('/security/confirm', [SecurityController::class, 'confirm'])
+        ->middleware('throttle:5,1')
+        ->name('security.confirm');
+});

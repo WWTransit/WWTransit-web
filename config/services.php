@@ -40,6 +40,10 @@ return [
             'OTHER' => 'Overig openbaar vervoer',
         ],
     ],
+    'motis' => [
+    'base_url' => env('MOTIS_BASE_URL'),
+    'geocode_url' => env('MOTIS_GEOCODE_URL'),
+],
 
     'oebb' => [
         'node_binary' => env('OEBB_NODE_BINARY', 'node'),

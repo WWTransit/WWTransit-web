@@ -25,6 +25,11 @@ class JourneyPlannerController extends Controller
         return view('transitous-planner');
     }
 
+    public function motis(): View
+    {
+        return view('motis-planner');
+    }
+
     public function results(Request $request): Response
     {
         $search = $request->validate([

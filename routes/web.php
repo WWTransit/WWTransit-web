@@ -54,6 +54,8 @@ Route::get('/plan/oebb', [OebbJourneyController::class, 'index'])
 
 Route::get('/plan', [JourneyPlannerController::class, 'transitous'])
     ->name('transitous-planner.index');
+Route::get('/motis', [JourneyPlannerController::class, 'motis'])
+    ->name('motis-planner.index');
 
 Route::get('/plan/results', [JourneyPlannerController::class, 'results'])
     ->middleware('throttle:30,1')->name('planner.results');

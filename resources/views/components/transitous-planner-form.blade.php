@@ -1,11 +1,11 @@
-@props(['search' => []])
+@props(['search' => [], 'provider' => 'transitous'])
 
 @if ($errors->any())
     <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
 @endif
 
 <form action="{{ route('planner.results') }}" method="GET" class="row g-3 mb-4" data-transitous-planner data-location-url="{{ route('stops.search') }}" data-selection-url="{{ route('stops.select') }}">
-    <input type="hidden" name="provider" value="transitous">
+    <input type="hidden" name="provider" value="{{ $provider }}">
     <input type="hidden" name="tz" value="{{ old('tz', $search['tz'] ?? 'Europe/Amsterdam') }}">
     @foreach (['from' => 'Van', 'to' => 'Naar'] as $field => $label)
         <div class="col-md-4" data-planner-station>

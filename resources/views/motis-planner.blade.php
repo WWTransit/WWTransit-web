@@ -16,7 +16,7 @@
             <div class="container">
                 <h1 class="section-heading">MOTIS-reisplanner</h1>
                 <p class="section-intro">Plan je reis met MOTIS. Kies twee haltes of stations en een vertrekmoment.</p>
-                <x-transitous-planner-form />
+                <x-transitous-planner-form provider="motis" />
             </div>
         </main>
         <x-site-footer />

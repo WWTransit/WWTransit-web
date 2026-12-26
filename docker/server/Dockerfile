@@ -7,7 +7,7 @@ COPY app app
 COPY database database
 RUN composer dump-autoload --no-dev --optimize --no-scripts
 
-FROM node:25-bookworm-slim AS assets
+FROM node:26-bookworm-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt \
